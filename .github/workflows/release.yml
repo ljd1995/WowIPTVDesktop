@@ -104,7 +104,8 @@ jobs:
         if: matrix.package == 'deb'
         run: wails3 task linux:create:deb
 
-      - name: Publish release
+      - name: Publish Windows release
+        if: matrix.package == 'nsis'
         uses: softprops/action-gh-release@v2
         with:
           name: "WowIPTV ${{ github.ref_name }}"
@@ -112,7 +113,27 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            bin/*
+            bin/*.exe
+            bin/*.nsi
+
+      - name: Publish macOS release
+        if: matrix.package == 'dmg'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "WowIPTV ${{ github.ref_name }}"
+          body: "See [release notes](https://github.com/ljd1995/WowIPTVDesktop/releases)."
+          draft: false
+          prerelease: false
+          files: |
             bin/darwin-*/*.dmg
-            bin/darwin-*/*.app
+
+      - name: Publish Linux release
+        if: matrix.package == 'deb'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "WowIPTV ${{ github.ref_name }}"
+          body: "See [release notes](https://github.com/ljd1995/WowIPTVDesktop/releases)."
+          draft: false
+          prerelease: false
+          files: |
             bin/*.deb
