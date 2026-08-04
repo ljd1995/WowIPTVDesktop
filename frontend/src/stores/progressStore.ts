@@ -1,85 +1,7 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
-import { getDb } from "../db";
+import { FavoritesService, ProgressService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import type { FavoriteSeries, FavoriteStream, FavoriteVod, StreamType, WatchProgress } from "../types";
-
-interface ProgressRow {
-  content_id: string;
-  source_id: number;
-  content_type: StreamType;
-  name: string;
-  icon: string | null;
-  position: number;
-  duration: number;
-  last_watched: number;
-}
-
-interface FavoriteStreamRow {
-  stream_id: number;
-  source_id: number;
-  name: string;
-  icon_url: string | null;
-  category_id: number | null;
-}
-
-interface FavoriteVodRow {
-  vod_id: number;
-  source_id: number;
-  name: string;
-  icon_url: string | null;
-  category_id: number | null;
-}
-
-interface FavoriteSeriesRow {
-  series_id: number;
-  source_id: number;
-  name: string;
-  cover_url: string | null;
-  category_id: number | null;
-}
-
-function mapProgressRow(r: ProgressRow): WatchProgress {
-  return {
-    contentId: r.content_id,
-    sourceId: r.source_id,
-    contentType: r.content_type,
-    name: r.name,
-    icon: r.icon ?? undefined,
-    position: r.position,
-    duration: r.duration,
-    lastWatched: r.last_watched,
-  };
-}
-
-function mapStreamRow(r: FavoriteStreamRow): FavoriteStream {
-  return {
-    streamId: r.stream_id,
-    sourceId: r.source_id,
-    name: r.name,
-    iconUrl: r.icon_url ?? undefined,
-    categoryId: r.category_id ?? undefined,
-  };
-}
-
-function mapVodRow(r: FavoriteVodRow): FavoriteVod {
-  return {
-    vodId: r.vod_id,
-    sourceId: r.source_id,
-    name: r.name,
-    iconUrl: r.icon_url ?? undefined,
-    categoryId: r.category_id ?? undefined,
-  };
-}
-
-function mapSeriesRow(r: FavoriteSeriesRow): FavoriteSeries {
-  return {
-    seriesId: r.series_id,
-    sourceId: r.source_id,
-    name: r.name,
-    coverUrl: r.cover_url ?? undefined,
-    categoryId: r.category_id ?? undefined,
-  };
-}
 
 export const useProgressStore = defineStore("progress", () => {
   const progressList = ref<WatchProgress[]>([]);
@@ -88,123 +10,87 @@ export const useProgressStore = defineStore("progress", () => {
   const favoriteSeries = ref<FavoriteSeries[]>([]);
 
   async function loadAll() {
-    const db = await getDb();
-    const rows = await db.select<ProgressRow[]>(
-      "SELECT * FROM watch_progress ORDER BY last_watched DESC"
-    );
-    progressList.value = rows.map(mapProgressRow);
-    const streamRows = await db.select<FavoriteStreamRow[]>("SELECT * FROM favorite_streams");
-    favoriteStreams.value = streamRows.map(mapStreamRow);
-    const vodRows = await db.select<FavoriteVodRow[]>("SELECT * FROM favorite_vods");
-    favoriteVods.value = vodRows.map(mapVodRow);
-    const seriesRows = await db.select<FavoriteSeriesRow[]>("SELECT * FROM favorite_series");
-    favoriteSeries.value = seriesRows.map(mapSeriesRow);
+    const rows = await ProgressService.ListProgress();
+    progressList.value = rows.map((r) => ({
+      contentId: r.contentId, sourceId: r.sourceId, contentType: r.contentType as StreamType,
+      name: r.name, icon: r.icon ?? undefined, position: r.position, duration: r.duration,
+      lastWatched: r.lastWatched,
+    }));
+    const bundle = await FavoritesService.ListFavorites();
+    favoriteStreams.value = bundle.streams.map((r) => ({
+      streamId: r.streamId, sourceId: r.sourceId, name: r.name,
+      iconUrl: r.iconUrl ?? undefined, categoryId: r.categoryId ?? undefined,
+    }));
+    favoriteVods.value = bundle.vods.map((r) => ({
+      vodId: r.vodId, sourceId: r.sourceId, name: r.name,
+      iconUrl: r.iconUrl ?? undefined, categoryId: r.categoryId ?? undefined,
+    }));
+    favoriteSeries.value = bundle.series.map((r) => ({
+      seriesId: r.seriesId, sourceId: r.sourceId, name: r.name,
+      coverUrl: r.coverUrl ?? undefined, categoryId: r.categoryId ?? undefined,
+    }));
   }
 
   async function saveProgress(p: Omit<WatchProgress, "lastWatched">) {
-    const db = await getDb();
-    await db.execute(
-      `INSERT OR REPLACE INTO watch_progress
-       (content_id, source_id, content_type, name, icon, position, duration, last_watched)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [p.contentId, p.sourceId, p.contentType, p.name, p.icon ?? null,
-       p.position, p.duration, Math.floor(Date.now() / 1000)]
-    );
+    await ProgressService.SaveProgress({
+      contentId: p.contentId, sourceId: p.sourceId, contentType: p.contentType,
+      name: p.name, icon: p.icon ?? null, position: p.position, duration: p.duration,
+      lastWatched: 0,
+    });
     await loadAll();
   }
 
   async function isFavoriteStream(streamId: number, sourceId: number): Promise<boolean> {
-    const db = await getDb();
-    const rows = await db.select<{ c: number }[]>(
-      "SELECT COUNT(*) as c FROM favorite_streams WHERE stream_id=? AND source_id=?",
-      [streamId, sourceId]
-    );
-    return (rows[0]?.c ?? 0) > 0;
+    return FavoritesService.IsFavoriteStream(streamId, sourceId);
   }
 
   async function toggleFavoriteStream(f: FavoriteStream) {
-    const db = await getDb();
-    const existing = await isFavoriteStream(f.streamId, f.sourceId);
-    if (existing) {
-      await db.execute("DELETE FROM favorite_streams WHERE stream_id=? AND source_id=?", [f.streamId, f.sourceId]);
-    } else {
-      await db.execute(
-        "INSERT INTO favorite_streams (stream_id, source_id, name, icon_url, category_id) VALUES (?,?,?,?,?)",
-        [f.streamId, f.sourceId, f.name, f.iconUrl ?? null, f.categoryId ?? null]
-      );
-    }
+    const added = await FavoritesService.ToggleFavoriteStream({
+      streamId: f.streamId, sourceId: f.sourceId, name: f.name,
+      iconUrl: f.iconUrl ?? null, categoryId: f.categoryId ?? null,
+    });
     await loadAll();
-    return !existing;
+    return added;
   }
 
   async function isFavoriteVod(vodId: number, sourceId: number): Promise<boolean> {
-    const db = await getDb();
-    const rows = await db.select<{ c: number }[]>(
-      "SELECT COUNT(*) as c FROM favorite_vods WHERE vod_id=? AND source_id=?",
-      [vodId, sourceId]
-    );
-    return (rows[0]?.c ?? 0) > 0;
+    return FavoritesService.IsFavoriteVod(vodId, sourceId);
   }
 
   async function toggleFavoriteVod(f: FavoriteVod) {
-    const db = await getDb();
-    const existing = await isFavoriteVod(f.vodId, f.sourceId);
-    if (existing) {
-      await db.execute("DELETE FROM favorite_vods WHERE vod_id=? AND source_id=?", [f.vodId, f.sourceId]);
-    } else {
-      await db.execute(
-        "INSERT INTO favorite_vods (vod_id, source_id, name, icon_url, category_id) VALUES (?,?,?,?,?)",
-        [f.vodId, f.sourceId, f.name, f.iconUrl ?? null, f.categoryId ?? null]
-      );
-    }
+    const added = await FavoritesService.ToggleFavoriteVod({
+      vodId: f.vodId, sourceId: f.sourceId, name: f.name,
+      iconUrl: f.iconUrl ?? null, categoryId: f.categoryId ?? null,
+    });
     await loadAll();
-    return !existing;
+    return added;
   }
 
   async function isFavoriteSeries(seriesId: number, sourceId: number): Promise<boolean> {
-    const db = await getDb();
-    const rows = await db.select<{ c: number }[]>(
-      "SELECT COUNT(*) as c FROM favorite_series WHERE series_id=? AND source_id=?",
-      [seriesId, sourceId]
-    );
-    return (rows[0]?.c ?? 0) > 0;
+    return FavoritesService.IsFavoriteSeries(seriesId, sourceId);
   }
 
   async function toggleFavoriteSeries(f: FavoriteSeries) {
-    const db = await getDb();
-    const existing = await isFavoriteSeries(f.seriesId, f.sourceId);
-    if (existing) {
-      await db.execute("DELETE FROM favorite_series WHERE series_id=? AND source_id=?", [f.seriesId, f.sourceId]);
-    } else {
-      await db.execute(
-        "INSERT INTO favorite_series (series_id, source_id, name, cover_url, category_id) VALUES (?,?,?,?,?)",
-        [f.seriesId, f.sourceId, f.name, f.coverUrl ?? null, f.categoryId ?? null]
-      );
-    }
+    const added = await FavoritesService.ToggleFavoriteSeries({
+      seriesId: f.seriesId, sourceId: f.sourceId, name: f.name,
+      coverUrl: f.coverUrl ?? null, categoryId: f.categoryId ?? null,
+    });
     await loadAll();
-    return !existing;
+    return added;
   }
 
   async function clearAll() {
-    const db = await getDb();
-    await db.execute("DELETE FROM watch_progress");
-    await db.execute("DELETE FROM favorite_streams");
-    await db.execute("DELETE FROM favorite_vods");
-    await db.execute("DELETE FROM favorite_series");
+    await FavoritesService.ClearAll();
     await loadAll();
   }
 
   async function clearFavorites() {
-    const db = await getDb();
-    await db.execute("DELETE FROM favorite_streams");
-    await db.execute("DELETE FROM favorite_vods");
-    await db.execute("DELETE FROM favorite_series");
+    await FavoritesService.ClearFavorites();
     await loadAll();
   }
 
   async function clearHistory() {
-    const db = await getDb();
-    await db.execute("DELETE FROM watch_progress");
+    await ProgressService.ClearHistory();
     await loadAll();
   }
 
