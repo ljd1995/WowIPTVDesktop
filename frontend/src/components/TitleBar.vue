@@ -41,13 +41,14 @@ watch(kw, (v) => {
       </span>
       <span class="font-bold text-text-primary text-sm">{{ t("app.name") }}</span>
     </div>
-    <div class="flex-1 flex justify-center px-4 min-w-0" style="--wails-draggable: no-drag">
+    <div class="flex-1 flex justify-center px-4 min-w-0">
       <div class="w-full max-w-md">
         <NInput
           v-model:value="kw"
           :placeholder="t('common.searchPlaceholder')"
           clearable
           size="small"
+          style="--wails-draggable: no-drag"
           @keyup.enter="router.push({ path: '/search', query: { q: kw.trim() } })"
         >
           <template #prefix><Search :size="14" /></template>
