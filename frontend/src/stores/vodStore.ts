@@ -81,7 +81,7 @@ export const useVodStore = defineStore("vod", () => {
   async function loadCached() {
     const a = active.value;
     if (!a) return;
-    const rows = await VodService.LoadVodStreams(a.id);
+    const rows = (await VodService.LoadVodStreams(a.id)) ?? [];
     if (rows.length > 0) {
       items.value = rows.map((r) => ({
         streamId: r.streamId, name: r.name, streamIcon: r.streamIcon ?? undefined,
@@ -89,7 +89,7 @@ export const useVodStore = defineStore("vod", () => {
         containerExtension: r.containerExtension ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await VodService.LoadVodCategories(a.id);
+    const catRows = (await VodService.LoadVodCategories(a.id)) ?? [];
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
         categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,

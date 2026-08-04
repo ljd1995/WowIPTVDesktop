@@ -10,22 +10,22 @@ export const useProgressStore = defineStore("progress", () => {
   const favoriteSeries = ref<FavoriteSeries[]>([]);
 
   async function loadAll() {
-    const rows = await ProgressService.ListProgress();
+    const rows = (await ProgressService.ListProgress()) ?? [];
     progressList.value = rows.map((r) => ({
       contentId: r.contentId, sourceId: r.sourceId, contentType: r.contentType as StreamType,
       name: r.name, icon: r.icon ?? undefined, position: r.position, duration: r.duration,
       lastWatched: r.lastWatched,
     }));
     const bundle = await FavoritesService.ListFavorites();
-    favoriteStreams.value = bundle.streams.map((r) => ({
+    favoriteStreams.value = (bundle.streams ?? []).map((r) => ({
       streamId: r.streamId, sourceId: r.sourceId, name: r.name,
       iconUrl: r.iconUrl ?? undefined, categoryId: r.categoryId ?? undefined,
     }));
-    favoriteVods.value = bundle.vods.map((r) => ({
+    favoriteVods.value = (bundle.vods ?? []).map((r) => ({
       vodId: r.vodId, sourceId: r.sourceId, name: r.name,
       iconUrl: r.iconUrl ?? undefined, categoryId: r.categoryId ?? undefined,
     }));
-    favoriteSeries.value = bundle.series.map((r) => ({
+    favoriteSeries.value = (bundle.series ?? []).map((r) => ({
       seriesId: r.seriesId, sourceId: r.sourceId, name: r.name,
       coverUrl: r.coverUrl ?? undefined, categoryId: r.categoryId ?? undefined,
     }));

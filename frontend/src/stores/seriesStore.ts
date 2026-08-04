@@ -82,7 +82,7 @@ export const useSeriesStore = defineStore("series", () => {
   async function loadCached() {
     const a = active.value;
     if (!a) return;
-    const rows = await SeriesService.LoadSeriesItems(a.id);
+    const rows = (await SeriesService.LoadSeriesItems(a.id)) ?? [];
     if (rows.length > 0) {
       items.value = rows.map((r) => ({
         seriesId: r.seriesId, name: r.name, cover: r.cover ?? undefined,
@@ -91,7 +91,7 @@ export const useSeriesStore = defineStore("series", () => {
         rating: r.rating ?? undefined, categoryId: r.categoryId ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await SeriesService.LoadSeriesCategories(a.id);
+    const catRows = (await SeriesService.LoadSeriesCategories(a.id)) ?? [];
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
         categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,

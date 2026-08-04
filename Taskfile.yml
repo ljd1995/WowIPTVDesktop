@@ -24,6 +24,11 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:build"
 
+  bindings:
+    summary: Regenerates the TypeScript bindings for the frontend
+    cmds:
+      - wails3 generate bindings -clean
+
   package:
     summary: Packages a production build of the application
     cmds:

@@ -108,7 +108,7 @@ export const useLiveStore = defineStore("live", () => {
     if (!a) return;
     epgRequested.clear();
     epgFetchQueue.length = 0;
-    const rows = await LiveService.LoadLiveStreams(a.id);
+    const rows = (await LiveService.LoadLiveStreams(a.id)) ?? [];
     if (rows.length > 0) {
       streams.value = rows.map((r) => ({
         streamId: r.streamId, name: r.name, streamIcon: r.streamIcon ?? undefined,
@@ -116,7 +116,7 @@ export const useLiveStore = defineStore("live", () => {
         tvArchive: r.tvArchive ?? 0, m3uUrl: r.m3uUrl ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await LiveService.LoadLiveCategories(a.id);
+    const catRows = (await LiveService.LoadLiveCategories(a.id)) ?? [];
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
         categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,
@@ -220,7 +220,7 @@ export const useLiveStore = defineStore("live", () => {
   async function loadCachedEpg() {
     const a = active.value;
     if (!a) return;
-    const rows = await LiveService.LoadEpg(a.id);
+    const rows = (await LiveService.LoadEpg(a.id)) ?? [];
     const map: Record<number, EpgEntry[]> = {};
     for (const r of rows) {
       if (!map[r.streamId]) map[r.streamId] = [];

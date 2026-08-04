@@ -31,7 +31,7 @@ export const useSourceStore = defineStore("source", () => {
   const activeSource = computed(() => sources.value.find((s) => s.isActive) ?? null);
 
   async function loadSources() {
-    const rows = await SourcesService.ListSources();
+    const rows = (await SourcesService.ListSources()) ?? [];
     if (rows.length === 0) {
       migrateFromLocalStorage();
     } else {
