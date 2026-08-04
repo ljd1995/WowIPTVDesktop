@@ -72,11 +72,11 @@ jobs:
         shell: bash
         run: |
           VER=${GITHUB_REF_NAME#v}
-          sed -i "s/version: \"0.1.0\"/version: \"$VER\"/" build/linux/nfpm/nfpm.yaml
-          sed -i "s/version: \"0.1.0\"/version: \"$VER\"/" build/config.yml
-          sed -i "s/\"file_version\": \"0.1.0\"/\"file_version\": \"$VER\"/" build/windows/info.json
-          sed -i "s/\"ProductVersion\": \"0.1.0\"/\"ProductVersion\": \"$VER\"/" build/windows/info.json
-          sed -i "s/!define INFO_PRODUCTVERSION \"0.1.0\"/!define INFO_PRODUCTVERSION \"$VER\"/" build/windows/nsis/wails_tools.nsh
+          sed -i'' "s/version: \"0.1.0\"/version: \"$VER\"/" build/linux/nfpm/nfpm.yaml
+          sed -i'' "s/version: \"0.1.0\"/version: \"$VER\"/" build/config.yml
+          sed -i'' "s/\"file_version\": \"0.1.0\"/\"file_version\": \"$VER\"/" build/windows/info.json
+          sed -i'' "s/\"ProductVersion\": \"0.1.0\"/\"ProductVersion\": \"$VER\"/" build/windows/info.json
+          sed -i'' "s/!define INFO_PRODUCTVERSION \"0.1.0\"/!define INFO_PRODUCTVERSION \"$VER\"/" build/windows/nsis/wails_tools.nsh
 
       - name: Install frontend dependencies
         working-directory: frontend
