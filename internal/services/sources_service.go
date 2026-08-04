@@ -25,3 +25,11 @@ func (s *SourcesService) DeleteSource(id int64) error {
 func (s *SourcesService) ActivateSource(id int64) error {
 	return s.DB.ActivateSource(id)
 }
+
+func (s *SourcesService) SaveUserInfo(info db.UserInfo) error {
+	return s.DB.SaveUserInfo(info)
+}
+
+func (s *SourcesService) LoadUserInfo(sourceId int64) (db.UserInfo, error) {
+	return s.DB.LoadUserInfo(sourceId)
+}

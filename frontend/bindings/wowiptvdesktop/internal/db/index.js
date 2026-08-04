@@ -14,6 +14,7 @@ export {
     SeriesItem,
     Source,
     SourceInput,
+    UserInfo,
     VodCategory,
     VodStream,
     WatchProgress

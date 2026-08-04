@@ -46,6 +46,24 @@ export function ListSources() {
 }
 
 /**
+ * @param {number} sourceId
+ * @returns {$CancellablePromise<db$0.UserInfo>}
+ */
+export function LoadUserInfo(sourceId) {
+    return $Call.ByID(3130188184, sourceId).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType2($result);
+    }));
+}
+
+/**
+ * @param {db$0.UserInfo} info
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveUserInfo(info) {
+    return $Call.ByID(1134234557, info);
+}
+
+/**
  * @param {number} id
  * @param {db$0.SourceInput} $in
  * @returns {$CancellablePromise<void>}
@@ -57,3 +75,4 @@ export function UpdateSource(id, $in) {
 // Private type creation functions
 const $$createType0 = db$0.Source.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = db$0.UserInfo.createFrom;

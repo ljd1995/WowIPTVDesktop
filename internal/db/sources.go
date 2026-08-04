@@ -122,3 +122,36 @@ func (d *DB) ActivateSource(id int64) error {
 	}
 	return tx.Commit()
 }
+
+type UserInfo struct {
+	SourceId       int64   `json:"sourceId"`
+	Username       *string `json:"username"`
+	ExpDate        *string `json:"expDate"`
+	MaxConnections *string `json:"maxConnections"`
+	ActiveCons     *string `json:"activeCons"`
+	Status         *string `json:"status"`
+	Auth           *int64  `json:"auth"`
+	CreatedAt      *string `json:"createdAt"`
+}
+
+func (d *DB) SaveUserInfo(info UserInfo) error {
+	_, err := d.conn.Exec(
+		`INSERT OR REPLACE INTO user_info
+		 (source_id, username, exp_date, max_connections, active_cons, status, auth, created_at)
+		 VALUES (?,?,?,?,?,?,?,?)`,
+		info.SourceId, info.Username, info.ExpDate, info.MaxConnections, info.ActiveCons, info.Status, info.Auth, info.CreatedAt,
+	)
+	return err
+}
+
+func (d *DB) LoadUserInfo(sourceId int64) (UserInfo, error) {
+	var u UserInfo
+	err := d.conn.QueryRow(
+		"SELECT source_id, username, exp_date, max_connections, active_cons, status, auth, created_at FROM user_info WHERE source_id=?",
+		sourceId,
+	).Scan(&u.SourceId, &u.Username, &u.ExpDate, &u.MaxConnections, &u.ActiveCons, &u.Status, &u.Auth, &u.CreatedAt)
+	if err == sql.ErrNoRows {
+		return UserInfo{}, nil
+	}
+	return u, err
+}

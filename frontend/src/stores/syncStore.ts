@@ -4,7 +4,7 @@ import { useLiveStore } from "./liveStore";
 import { useVodStore } from "./vodStore";
 import { useSeriesStore } from "./seriesStore";
 import { XtreamApi } from "../api/xtreamApi";
-import { getDb } from "../db";
+import { SourcesService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import type { Source, UserInfo } from "../types";
 
 export const useSyncStore = defineStore("sync", () => {
@@ -18,33 +18,24 @@ export const useSyncStore = defineStore("sync", () => {
   async function saveUserInfo(sourceId: number, info: UserInfo | undefined) {
     if (!info) return;
     userInfo.value[sourceId] = info;
-    const db = await getDb();
-    await db.execute(
-      `INSERT OR REPLACE INTO user_info
-       (source_id, username, exp_date, max_connections, active_cons, status, auth, created_at)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [sourceId, info.username ?? null, info.expDate ?? null, info.maxConnections ?? null,
-       info.activeCons ?? null, info.status ?? null, info.auth ?? null, info.createdAt ?? null]
-    );
+    await SourcesService.SaveUserInfo({
+      sourceId, username: info.username ?? null, expDate: info.expDate ?? null,
+      maxConnections: info.maxConnections ?? null, activeCons: info.activeCons ?? null,
+      status: info.status ?? null, auth: info.auth ?? null, createdAt: info.createdAt ?? null,
+    });
   }
 
   async function loadUserInfo(sourceId: number) {
-    const db = await getDb();
-    const rows = await db.select<Array<{
-      source_id: number; username: string | null; exp_date: string | null;
-      max_connections: string | null; active_cons: string | null;
-      status: string | null; auth: number | null; created_at: string | null;
-    }>>("SELECT * FROM user_info WHERE source_id=?", [sourceId]);
-    if (rows.length > 0) {
-      const r = rows[0];
+    const r = await SourcesService.LoadUserInfo(sourceId);
+    if (r.username !== null || r.expDate !== null || r.status !== null) {
       userInfo.value[sourceId] = {
         username: r.username ?? undefined,
-        expDate: r.exp_date ?? undefined,
-        maxConnections: r.max_connections ?? undefined,
-        activeCons: r.active_cons ?? undefined,
+        expDate: r.expDate ?? undefined,
+        maxConnections: r.maxConnections ?? undefined,
+        activeCons: r.activeCons ?? undefined,
         status: r.status ?? undefined,
         auth: r.auth ?? undefined,
-        createdAt: r.created_at ?? undefined,
+        createdAt: r.createdAt ?? undefined,
       };
     }
   }

@@ -697,6 +697,83 @@ export class SourceInput {
     }
 }
 
+export class UserInfo {
+    /**
+     * Creates a new UserInfo instance.
+     * @param {Partial<UserInfo>} [$$source = {}] - The source object to create the UserInfo.
+     */
+    constructor($$source = {}) {
+        if (!("sourceId" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["sourceId"] = 0;
+        }
+        if (!("username" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["username"] = null;
+        }
+        if (!("expDate" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["expDate"] = null;
+        }
+        if (!("maxConnections" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["maxConnections"] = null;
+        }
+        if (!("activeCons" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["activeCons"] = null;
+        }
+        if (!("status" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["status"] = null;
+        }
+        if (!("auth" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["auth"] = null;
+        }
+        if (!("createdAt" in $$source)) {
+            /**
+             * @member
+             * @type {string | null}
+             */
+            this["createdAt"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UserInfo instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {UserInfo}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new UserInfo(/** @type {Partial<UserInfo>} */($$parsedSource));
+    }
+}
+
 export class VodCategory {
     /**
      * Creates a new VodCategory instance.

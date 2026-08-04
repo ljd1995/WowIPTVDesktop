@@ -1,7 +1,7 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import type { Source, SourceType } from "../types";
-import { getDb } from "../db";
+import { SourcesService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 
 interface SourceInput {
   name: string; serverUrl: string;
@@ -10,17 +10,17 @@ interface SourceInput {
 }
 
 interface Row {
-  id: number; name: string; server_url: string;
-  username: string; password: string; type: SourceType; is_active: number;
-  m3u_content: string | null;
+  id: number; name: string; serverUrl: string;
+  username: string; password: string; type: SourceType;
+  isActive: number; m3uContent: string | null;
 }
 
 function mapRow(r: Row): Source {
   return {
-    id: r.id, name: r.name, serverUrl: r.server_url,
+    id: r.id, name: r.name, serverUrl: r.serverUrl,
     username: r.username, password: r.password, type: r.type,
-    isActive: r.is_active === 1,
-    m3uContent: r.m3u_content ?? undefined,
+    isActive: r.isActive === 1,
+    m3uContent: r.m3uContent ?? undefined,
   };
 }
 
@@ -31,15 +31,14 @@ export const useSourceStore = defineStore("source", () => {
   const activeSource = computed(() => sources.value.find((s) => s.isActive) ?? null);
 
   async function loadSources() {
-    const db = await getDb();
-    const rows = await db.select<Row[]>("SELECT * FROM sources ORDER BY id");
+    const rows = await SourcesService.ListSources();
     if (rows.length === 0) {
       migrateFromLocalStorage();
     } else {
-      sources.value = rows.map(mapRow);
+      sources.value = (rows as unknown as Row[]).map(mapRow);
       if (!sources.value.some((s) => s.isActive) && sources.value.length > 0) {
         const first = sources.value[0];
-        await db.execute("UPDATE sources SET is_active=1 WHERE id=?", [first.id]);
+        await SourcesService.ActivateSource(first.id);
         first.isActive = true;
       }
     }
@@ -56,47 +55,33 @@ export const useSourceStore = defineStore("source", () => {
   }
 
   async function addSource(input: SourceInput): Promise<Source> {
-    const db = await getDb();
-    const anyActive = sources.value.some((s) => s.isActive);
-    const r = await db.execute(
-      "INSERT INTO sources (name, server_url, username, password, type, is_active, m3u_content) VALUES (?,?,?,?,?,?,?)",
-      [input.name, input.serverUrl, input.username, input.password, input.type, anyActive ? 0 : 1, input.m3uContent ?? null]
-    );
-    const id = r.lastInsertId!;
-    if (!anyActive) {
-      sources.value.forEach((s) => (s.isActive = false));
-    }
-    const created: Source = { id, ...input, isActive: !anyActive };
-    sources.value.push(created);
-    return created;
+    const created = await SourcesService.CreateSource({
+      name: input.name, serverUrl: input.serverUrl,
+      username: input.username, password: input.password, type: input.type,
+      m3uContent: input.m3uContent ?? null,
+    });
+    const src: Source = { id: created.id, ...input, isActive: created.isActive === 1 };
+    sources.value.push(src);
+    return src;
   }
 
   async function updateSource(id: number, input: SourceInput) {
-    const db = await getDb();
-    await db.execute(
-      "UPDATE sources SET name=?, server_url=?, username=?, password=?, type=?, m3u_content=? WHERE id=?",
-      [input.name, input.serverUrl, input.username, input.password, input.type, input.m3uContent ?? null, id]
-    );
+    await SourcesService.UpdateSource(id, {
+      name: input.name, serverUrl: input.serverUrl,
+      username: input.username, password: input.password, type: input.type,
+      m3uContent: input.m3uContent ?? null,
+    });
     const idx = sources.value.findIndex((s) => s.id === id);
     if (idx >= 0) sources.value[idx] = { ...sources.value[idx], ...input };
   }
 
   async function removeSource(id: number) {
-    const db = await getDb();
-    const wasActive = sources.value.find((s) => s.id === id)?.isActive;
-    await db.execute("DELETE FROM sources WHERE id=?", [id]);
+    await SourcesService.DeleteSource(id);
     sources.value = sources.value.filter((s) => s.id !== id);
-    if (wasActive && sources.value.length > 0) {
-      const next = sources.value[0];
-      await db.execute("UPDATE sources SET is_active=1 WHERE id=?", [next.id]);
-      next.isActive = true;
-    }
   }
 
   async function switchSource(id: number) {
-    const db = await getDb();
-    await db.execute("UPDATE sources SET is_active=0");
-    await db.execute("UPDATE sources SET is_active=1 WHERE id=?", [id]);
+    await SourcesService.ActivateSource(id);
     sources.value.forEach((s) => (s.isActive = s.id === id));
   }
 
