@@ -16,10 +16,12 @@ var assets embed.FS
 
 func main() {
 	var app *application.App
+	var win *application.WebviewWindow
 	database, err := db.Open()
 	if err != nil {
 		log.Fatal(err)
 	}
+	winSvc := &services.WindowService{App: app}
 	app = application.New(application.Options{
 		Name:        "WowIPTV",
 		Description: "WowIPTV Desktop (Wails v3)",
@@ -29,7 +31,7 @@ func main() {
 			application.NewService(&services.AppService{}),
 			application.NewService(&services.DialogService{App: app}),
 			application.NewService(&services.OpenerService{App: app}),
-			application.NewService(&services.WindowService{App: app}),
+			application.NewService(winSvc),
 			application.NewService(&services.SourcesService{DB: database}),
 			application.NewService(&services.LiveService{DB: database}),
 			application.NewService(&services.VodService{DB: database}),
@@ -43,7 +45,6 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "com.dream.wowiptvdesktop",
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
-				win := app.Window.Current()
 				win.UnMinimise()
 				win.Show()
 				win.Focus()
@@ -54,7 +55,7 @@ func main() {
 		},
 	})
 
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "WowIPTV",
 		Width:            1280,
 		Height:           800,
@@ -65,6 +66,7 @@ func main() {
 		BackgroundColour: application.NewRGB(6, 7, 15),
 		URL:              "/",
 	})
+	winSvc.Win = win
 
 	win.OnWindowEvent(events.Common.WindowDidResize, func(event *application.WindowEvent) {
 		maximised := win.IsMaximised()

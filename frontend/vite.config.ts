@@ -6,4 +6,7 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   base: "./",
   clearScreen: false,
+  server: {
+    host: "127.0.0.1",
+  },
 });
