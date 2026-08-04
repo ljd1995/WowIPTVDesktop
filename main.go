@@ -22,6 +22,8 @@ func main() {
 		log.Fatal(err)
 	}
 	winSvc := &services.WindowService{App: app}
+	dialogSvc := &services.DialogService{}
+	openerSvc := &services.OpenerService{}
 	app = application.New(application.Options{
 		Name:        "WowIPTV",
 		Description: "WowIPTV Desktop (Wails v3)",
@@ -29,8 +31,8 @@ func main() {
 			application.NewService(services.NewHttpService()),
 			application.NewService(&services.FileService{}),
 			application.NewService(&services.AppService{}),
-			application.NewService(&services.DialogService{App: app}),
-			application.NewService(&services.OpenerService{App: app}),
+			application.NewService(dialogSvc),
+			application.NewService(openerSvc),
 			application.NewService(winSvc),
 			application.NewService(&services.SourcesService{DB: database}),
 			application.NewService(&services.LiveService{DB: database}),
@@ -67,6 +69,8 @@ func main() {
 		URL:              "/",
 	})
 	winSvc.Win = win
+	dialogSvc.App = app
+	openerSvc.App = app
 
 	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(event *application.WindowEvent) {
 		win.SetMinSize(1000, 800)
