@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A WowIPTVDesktopGo application
+Name=WowIPTV
+Comment=A multi-source IPTV desktop player
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/wowiptvdesktopgo.exe %u
+Exec=/usr/local/bin/wowiptvdesktop %u
 Terminal=false
 Type=Application
-Icon=wowiptvdesktopgo.exe
+Icon=wowiptvdesktop
 Categories=Utility;
-StartupWMClass=wowiptvdesktopgo.exe
+StartupWMClass=wowiptvdesktop
 
  

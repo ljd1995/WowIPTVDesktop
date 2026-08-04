@@ -1,59 +1,84 @@
-# Welcome to Your New Wails3 Project!
+# WowIPTV Desktop
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+[简体中文](README.zh-CN.md)
+
+A multi-source IPTV desktop player built with Wails v3 + Go + Vue 3 + TypeScript. Supports Xtream and M3U sources with live TV, VOD movies, series, EPG, search, favorites, history and more — with a glassy dark UI, bilingual support and 14 accent colors.
+
+## Features
+
+- **Multi-source management** — add, edit, switch and delete Xtream (player_api.php) or M3U (URL) sources; per-source SQLite cache so sources never pollute each other
+- **Live TV** — categorized channel list with EPG timeline, click-to-play, auto reconnect (3 retries with backoff), adjustable sidebar width
+- **VOD & Series** — categories, search, grid/banner layouts, detail pages with cast images (TMDB), watch progress and "continue watching"
+- **EPG** — short EPG in channel list, dedicated full-screen EPG timeline page
+- **Player** — ArtPlayer with mpegts.js (`.ts`/`.mkv`) and hls.js (`.m3u8`), playback speed (0.5–2x), auto next episode for series, VOD progress saving
+- **Favorites / History / Recently Added** — dedicated pages, per-kind tabs, one-click clearing
+- **Global search** — search live channels, movies and series
+- **Settings** — language (中文 / English / follow system), 14 theme colors, default speed, auto-play next, TMDB API key, data clearing
+- **Go proxy** — built-in `http_request` and image proxy to work around CORS restrictions
+- **i18n** — zh-CN / en-US, built with vue-i18n
+
+## Tech Stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Wails v3 (Go) + Vue 3 + TypeScript |
+| UI | Tailwind CSS 4, Naive UI, dark glass design |
+| State | Pinia |
+| Routing | vue-router (hash history) |
+| HTTP | ofetch, plus Go proxy for CORS |
+| Storage | modernc.org/sqlite (pure Go, no CGO), data access layer in Go |
+| Player | ArtPlayer + mpegts.js + hls.js |
+| i18n | vue-i18n |
 
 ## Getting Started
 
-1. Navigate to your project directory in the terminal.
+### Prerequisites
 
-2. To run your application in development mode, use the following command:
+- [Go](https://go.dev/) 1.25+
+- [Node.js](https://nodejs.org/) 20+ and [pnpm](https://pnpm.io/)
+- [Wails v3 CLI](https://v3.wails.io/getting-started/installation/) (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.3`)
+- [Task](https://taskfile.dev/) (`go install github.com/go-task/task/v3/cmd/task@latest`) — used by the Wails build scripts
 
-   ```
-   wails3 dev
-   ```
+### Development
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+```bash
+wails3 dev
+```
 
-3. To build your application for production, use:
+The frontend hot-reloads on the Vite dev server, connected automatically to the app window.
 
-   ```
-   wails3 build
-   ```
+### Build
 
-   This will create a production-ready executable in the `build` directory.
+```bash
+wails3 build                  # production build (frontend + binary)
+wails3 task bindings          # regenerate TS bindings after changing Go services
+```
 
-## Exploring Wails3 Features
+Outputs to `bin/`.
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+### Packaging
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
-
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
-
-   ```
-   go run .
-   ```
-
-   Note: Some examples may be under development during the alpha phase.
-
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
-
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+```bash
+wails3 task package           # current OS installer (NSIS on Windows, .app/dmg on macOS, deb/rpm/appimage on Linux)
+```
 
 ## Project Structure
 
-Take a moment to familiarize yourself with your project structure:
+```
+internal/
+├── db/           # SQLite bootstrap, schema, migrations and per-domain repositories
+├── services/     # Wails-bound Go services (http proxy, data access, window, dialogs...)
+frontend/
+├── src/          # Vue app: api/, components/, composables/, i18n/, router/, stores/, types/, views/
+├── bindings/     # auto-generated TS bindings (wails3 generate bindings)
+└── dist/         # built frontend, embedded into the binary
+main.go           # app entry: window options, service registration, single instance
+```
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+## Disclaimer
 
-## Next Steps
+This project is a client for IPTV streams. It does not host or provide any content. Please ensure you have the legal right to access any streams you configure, and comply with applicable laws and licensing terms.
 
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
+## License
 
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+[MIT](LICENSE) © 2026 jack

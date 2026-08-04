@@ -6,10 +6,10 @@
 		"0000": {
 			"ProductVersion": "0.1.0",
 			"CompanyName": "WowIPTV",
-			"FileDescription": "WowIPTV Desktop",
-			"LegalCopyright": "2026 WowIPTV",
+			"FileDescription": "A multi-source IPTV desktop player",
+			"LegalCopyright": "2026 jack",
 			"ProductName": "WowIPTV",
-			"Comments": "IPTV player desktop application"
+			"Comments": "WowIPTV Desktop"
 		}
 	}
 }
