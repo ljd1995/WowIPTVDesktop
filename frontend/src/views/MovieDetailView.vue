@@ -127,7 +127,8 @@ function saveAt(p: number, d: number, force = false) {
   lastSavePos.value = p;
   progress.saveProgress({
     contentId: `vod_${id}`, sourceId: active.value?.id ?? 0, contentType: "vod",
-    name: movie.value?.name ?? "", icon: movie.value?.movieImage, position: p, duration: lastDur.value,
+    name: movie.value?.name ?? "", icon: movie.value?.movieImage,
+    position: Math.floor(p), duration: Math.floor(lastDur.value),
   });
 }
 

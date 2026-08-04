@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useSourceStore } from "../../stores/sourceStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useProgressStore } from "../../stores/progressStore";
 import { Tv } from "@lucide/vue";
 import { streamUrl } from "../../api/streamUrl";
 import ArtPlayerView from "../ArtPlayerView.vue";
@@ -12,6 +13,7 @@ const props = defineProps<{ stream: LiveStream | null }>();
 const { t } = useI18n();
 const sourceStore = useSourceStore();
 const settings = useSettingsStore();
+const progress = useProgressStore();
 const active = computed(() => sourceStore.activeSource);
 const url = computed(() => {
   if (!props.stream || !active.value) return "";
@@ -29,6 +31,16 @@ watch(url, () => {
   status.value = "";
   clearRetryTimer();
 }, { immediate: true });
+
+watch(() => props.stream, (s) => {
+  if (s && active.value) {
+    progress.saveProgress({
+      contentId: `live_${s.streamId}`, sourceId: active.value.id, contentType: "live",
+      name: s.name ?? "", icon: s.streamIcon ?? undefined,
+      position: 0, duration: 0,
+    });
+  }
+});
 
 function clearRetryTimer() {
   if (retryTimer) {

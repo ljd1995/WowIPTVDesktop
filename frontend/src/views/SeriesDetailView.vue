@@ -143,7 +143,7 @@ function saveAt(p: number, d: number, force = false) {
   progress.saveProgress({
     contentId: `series_${currentEpisode.value?.id}`, sourceId: active.value?.id ?? 0, contentType: "series",
     name: `${info.value?.name} · ${currentEpisode.value?.title}`, icon: info.value?.cover,
-    position: p, duration: lastDur.value,
+    position: Math.floor(p), duration: Math.floor(lastDur.value),
   });
 }
 
