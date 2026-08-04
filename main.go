@@ -31,6 +31,7 @@ func main() {
 			application.NewService(&services.OpenerService{App: app}),
 			application.NewService(&services.WindowService{App: app}),
 			application.NewService(&services.SourcesService{DB: database}),
+			application.NewService(&services.LiveService{DB: database}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
