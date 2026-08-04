@@ -32,18 +32,42 @@ function isM3u8(url: string) {
 function isTs(url: string) {
   return /\.ts(\?|$)/i.test(url);
 }
+function isMkv(url: string) {
+  return /\.mkv/i.test(url);
+}
 
 function typeName(url: string): string {
   if (isM3u8(url)) return "m3u8";
-  if (isTs(url) || /\.mkv/i.test(url)) return "mpegts";
+  if (isTs(url) || isMkv(url)) return "mpegts";
   return "";
+}
+
+function loadMpegts(video: HTMLVideoElement, u: string) {
+  if (!mpegts.isSupported()) {
+    emit("error");
+    return;
+  }
+  mpegtsPlayer = mpegts.createPlayer(
+    { type: "mpegts", isLive: true, url: u },
+    {
+      enableWorker: true,
+      liveBufferLatencyChasing: false,
+      lazyLoad: true,
+      lazyLoadMaxDuration: 180,
+      lazyLoadRecoverDuration: 30,
+    }
+  );
+  mpegtsPlayer.attachMediaElement(video);
+  mpegtsPlayer.load();
+  mpegtsPlayer.play();
 }
 
 async function play(url: string) {
   if (!container.value) return;
   destroy();
   const isLive = props.type === "live";
-  const tname = typeName(url);
+  let tname = typeName(url);
+  if (isLive && !tname) tname = "mpegts";
 
   const customType: Record<string, (video: HTMLVideoElement, url: string) => void> = {};
 
@@ -79,6 +103,27 @@ async function play(url: string) {
         art?.play();
       } else {
         emit("error");
+      }
+    };
+  } else if (isLive) {
+    customType.mpegts = (video, u) => {
+      if (Hls.isSupported()) {
+        hls = new Hls();
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => art?.play());
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (data.fatal && hls) {
+            hls.destroy();
+            hls = null;
+            loadMpegts(video, u);
+          }
+        });
+        hls.loadSource(u);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = u;
+        art?.play();
+      } else {
+        loadMpegts(video, u);
       }
     };
   }
