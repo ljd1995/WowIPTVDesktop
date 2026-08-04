@@ -55,12 +55,6 @@ func main() {
 		},
 	})
 
-	app.Window.OnCreate(func(w application.Window) {
-		if ww, ok := w.(*application.WebviewWindow); ok {
-			ww.SetMinSize(720, 520)
-		}
-	})
-
 	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "WowIPTV",
 		Width:            1280,
@@ -73,6 +67,10 @@ func main() {
 		URL:              "/",
 	})
 	winSvc.Win = win
+
+	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(event *application.WindowEvent) {
+		win.SetMinSize(720, 520)
+	})
 
 	win.OnWindowEvent(events.Common.WindowDidResize, func(event *application.WindowEvent) {
 		maximised := win.IsMaximised()
