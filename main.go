@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"wowiptvdesktop/internal/db"
 	"wowiptvdesktop/internal/services"
 )
 
@@ -15,6 +16,10 @@ var assets embed.FS
 
 func main() {
 	var app *application.App
+	database, err := db.Open()
+	if err != nil {
+		log.Fatal(err)
+	}
 	app = application.New(application.Options{
 		Name:        "WowIPTV",
 		Description: "WowIPTV Desktop (Wails v3)",
@@ -25,6 +30,7 @@ func main() {
 			application.NewService(&services.DialogService{App: app}),
 			application.NewService(&services.OpenerService{App: app}),
 			application.NewService(&services.WindowService{App: app}),
+			application.NewService(&services.SourcesService{DB: database}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -60,7 +66,7 @@ func main() {
 		app.Event.Emit("window:resize", maximised)
 	})
 
-	err := app.Run()
+	err = app.Run()
 	if err != nil {
 		log.Fatal(err)
 	}
