@@ -22,7 +22,10 @@ jobs:
             goarch: amd64
             package: nsis
           - platform: macos-14
-            goarch: universal
+            goarch: arm64
+            package: dmg
+          - platform: macos-14
+            goarch: amd64
             package: dmg
           - platform: ubuntu-24.04
             goarch: amd64
@@ -80,6 +83,7 @@ jobs:
           sed -i'' "s/\"file_version\": \"0.1.0\"/\"file_version\": \"$VER\"/" build/windows/info.json
           sed -i'' "s/\"ProductVersion\": \"0.1.0\"/\"ProductVersion\": \"$VER\"/" build/windows/info.json
           sed -i'' "s/!define INFO_PRODUCTVERSION \"0.1.0\"/!define INFO_PRODUCTVERSION \"$VER\"/" build/windows/nsis/wails_tools.nsh
+          sed -i'' "s/<string>0.1.0<\/string>/<string>$VER<\/string>/g" build/darwin/Info.plist
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -92,11 +96,9 @@ jobs:
         if: matrix.package == 'nsis'
         run: wails3 task windows:package
 
-      - name: Package macOS universal dmg
+      - name: Package macOS dmg
         if: matrix.package == 'dmg'
-        run: |
-          wails3 task darwin:package:universal
-          wails3 task darwin:create:dmg
+        run: wails3 task darwin:package:dmg ARCH=${{ matrix.goarch }} BIN_DIR=bin/darwin-${{ matrix.goarch }}
 
       - name: Package Linux deb
         if: matrix.package == 'deb'
@@ -111,5 +113,6 @@ jobs:
           prerelease: false
           files: |
             bin/*
-            bin/*.dmg
+            bin/darwin-*/*.dmg
+            bin/darwin-*/*.app
             bin/*.deb
