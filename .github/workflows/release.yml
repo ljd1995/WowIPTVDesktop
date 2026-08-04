@@ -98,7 +98,9 @@ jobs:
 
       - name: Package macOS dmg
         if: matrix.package == 'dmg'
-        run: wails3 task darwin:package:dmg ARCH=${{ matrix.goarch }} BIN_DIR=bin/darwin-${{ matrix.goarch }}
+        run: |
+          wails3 task darwin:package:dmg ARCH=${{ matrix.goarch }} BIN_DIR=bin/darwin-${{ matrix.goarch }}
+          mv bin/darwin-${{ matrix.goarch }}/wowiptvdesktop.dmg bin/darwin-${{ matrix.goarch }}/wowiptvdesktop-${{ matrix.goarch }}.dmg
 
       - name: Package Linux deb
         if: matrix.package == 'deb'
