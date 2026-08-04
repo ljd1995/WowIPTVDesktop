@@ -67,6 +67,7 @@ func main() {
 		URL:              "/",
 	})
 	winSvc.Win = win
+	win.SetMinSize(720, 520)
 
 	win.OnWindowEvent(events.Common.WindowDidResize, func(event *application.WindowEvent) {
 		maximised := win.IsMaximised()
