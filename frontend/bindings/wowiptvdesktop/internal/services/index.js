@@ -4,16 +4,28 @@
 
 import * as AppService from "./appservice.js";
 import * as DialogService from "./dialogservice.js";
+import * as FavoritesService from "./favoritesservice.js";
 import * as FileService from "./fileservice.js";
 import * as HttpService from "./httpservice.js";
+import * as LiveService from "./liveservice.js";
 import * as OpenerService from "./openerservice.js";
+import * as ProgressService from "./progressservice.js";
+import * as SeriesService from "./seriesservice.js";
+import * as SourcesService from "./sourcesservice.js";
+import * as VodService from "./vodservice.js";
 import * as WindowService from "./windowservice.js";
 export {
     AppService,
     DialogService,
+    FavoritesService,
     FileService,
     HttpService,
+    LiveService,
     OpenerService,
+    ProgressService,
+    SeriesService,
+    SourcesService,
+    VodService,
     WindowService
 };
 

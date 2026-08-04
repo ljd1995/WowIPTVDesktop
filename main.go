@@ -34,6 +34,8 @@ func main() {
 			application.NewService(&services.LiveService{DB: database}),
 			application.NewService(&services.VodService{DB: database}),
 			application.NewService(&services.SeriesService{DB: database}),
+			application.NewService(&services.FavoritesService{DB: database}),
+			application.NewService(&services.ProgressService{DB: database}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
