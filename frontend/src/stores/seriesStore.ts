@@ -2,7 +2,7 @@ import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { useSourceStore } from "./sourceStore";
 import { XtreamApi } from "../api/xtreamApi";
-import { getDb } from "../db";
+import { SeriesService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import type { SeriesCategory, SeriesInfo, SeriesItem, Source } from "../types";
 import { SourceNotSupportedError } from "../errors";
 
@@ -68,50 +68,33 @@ export const useSeriesStore = defineStore("series", () => {
   async function cacheAll(source?: Source) {
     const a = source ?? active.value;
     if (!a) return;
-    const db = await getDb();
-    await db.execute("DELETE FROM series_items WHERE source_id=?", [a.id]);
-    await db.execute("DELETE FROM series_categories WHERE source_id=?", [a.id]);
-    for (const c of categories.value) {
-      await db.execute(
-        "INSERT OR REPLACE INTO series_categories (category_id, source_id, name, parent_id) VALUES (?,?,?,?)",
-        [c.categoryId, a.id, c.categoryName, c.parentId]
-      );
-    }
-    for (const s of items.value) {
-      await db.execute(
-        `INSERT OR REPLACE INTO series_items
-         (series_id, source_id, name, cover, plot, cast, director, genre, release_date, rating, category_id, added)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [s.seriesId, a.id, s.name, s.cover ?? null, s.plot ?? null, s.cast ?? null,
-         s.director ?? null, s.genre ?? null, s.releaseDate ?? null, s.rating ?? null,
-         s.categoryId ?? null, s.added ?? null]
-      );
-    }
+    await SeriesService.ReplaceSeriesCategories(a.id, categories.value.map((c) => ({
+      categoryId: c.categoryId, name: c.categoryName, parentId: c.parentId,
+    })));
+    await SeriesService.ReplaceSeriesItems(a.id, items.value.map((s) => ({
+      seriesId: s.seriesId, name: s.name, cover: s.cover ?? null, plot: s.plot ?? null,
+      cast: s.cast ?? null, director: s.director ?? null, genre: s.genre ?? null,
+      releaseDate: s.releaseDate ?? null, rating: s.rating ?? null,
+      categoryId: s.categoryId ?? null, added: s.added ?? null,
+    })));
   }
 
   async function loadCached() {
     const a = active.value;
     if (!a) return;
-    const db = await getDb();
-    const rows = await db.select<Array<{
-      series_id: number; name: string; cover: string | null; plot: string | null;
-      cast: string | null; director: string | null; genre: string | null;
-      release_date: string | null; rating: string | null; category_id: string | null; added: string | null;
-    }>>("SELECT * FROM series_items WHERE source_id=?", [a.id]);
+    const rows = await SeriesService.LoadSeriesItems(a.id);
     if (rows.length > 0) {
       items.value = rows.map((r) => ({
-        seriesId: r.series_id, name: r.name, cover: r.cover ?? undefined,
+        seriesId: r.seriesId, name: r.name, cover: r.cover ?? undefined,
         plot: r.plot ?? undefined, cast: r.cast ?? undefined, director: r.director ?? undefined,
-        genre: r.genre ?? undefined, releaseDate: r.release_date ?? undefined,
-        rating: r.rating ?? undefined, categoryId: r.category_id ?? undefined, added: r.added ?? undefined,
+        genre: r.genre ?? undefined, releaseDate: r.releaseDate ?? undefined,
+        rating: r.rating ?? undefined, categoryId: r.categoryId ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await db.select<Array<{ category_id: string; name: string; parent_id: number }>>(
-      "SELECT * FROM series_categories WHERE source_id=?", [a.id]
-    );
+    const catRows = await SeriesService.LoadSeriesCategories(a.id);
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
-        categoryId: r.category_id, categoryName: r.name, parentId: r.parent_id,
+        categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,
       }));
     }
   }

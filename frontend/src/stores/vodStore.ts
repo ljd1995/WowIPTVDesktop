@@ -2,7 +2,7 @@ import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { useSourceStore } from "./sourceStore";
 import { XtreamApi } from "../api/xtreamApi";
-import { getDb } from "../db";
+import { VodService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import type { VodCategory, VodInfo, VodStream, Source } from "../types";
 import { SourceNotSupportedError } from "../errors";
 
@@ -68,47 +68,31 @@ export const useVodStore = defineStore("vod", () => {
   async function cacheAll(source?: Source) {
     const a = source ?? active.value;
     if (!a) return;
-    const db = await getDb();
-    await db.execute("DELETE FROM vod_streams WHERE source_id=?", [a.id]);
-    await db.execute("DELETE FROM vod_categories WHERE source_id=?", [a.id]);
-    for (const c of categories.value) {
-      await db.execute(
-        "INSERT OR REPLACE INTO vod_categories (category_id, source_id, name, parent_id) VALUES (?,?,?,?)",
-        [c.categoryId, a.id, c.categoryName, c.parentId]
-      );
-    }
-    for (const s of items.value) {
-      await db.execute(
-        `INSERT OR REPLACE INTO vod_streams
-         (stream_id, source_id, name, stream_icon, rating, category_id, container_extension, added)
-         VALUES (?,?,?,?,?,?,?,?)`,
-        [s.streamId, a.id, s.name, s.streamIcon ?? null, s.rating ?? null,
-         s.categoryId ?? null, s.containerExtension ?? null, s.added ?? null]
-      );
-    }
+    await VodService.ReplaceVodCategories(a.id, categories.value.map((c) => ({
+      categoryId: c.categoryId, name: c.categoryName, parentId: c.parentId,
+    })));
+    await VodService.ReplaceVodStreams(a.id, items.value.map((s) => ({
+      streamId: s.streamId, name: s.name, streamIcon: s.streamIcon ?? null,
+      rating: s.rating ?? null, categoryId: s.categoryId ?? null,
+      containerExtension: s.containerExtension ?? null, added: s.added ?? null,
+    })));
   }
 
   async function loadCached() {
     const a = active.value;
     if (!a) return;
-    const db = await getDb();
-    const rows = await db.select<Array<{
-      stream_id: number; name: string; stream_icon: string | null; rating: string | null;
-      category_id: string | null; container_extension: string | null; added: string | null;
-    }>>("SELECT * FROM vod_streams WHERE source_id=?", [a.id]);
+    const rows = await VodService.LoadVodStreams(a.id);
     if (rows.length > 0) {
       items.value = rows.map((r) => ({
-        streamId: r.stream_id, name: r.name, streamIcon: r.stream_icon ?? undefined,
-        rating: r.rating ?? undefined, categoryId: r.category_id ?? undefined,
-        containerExtension: r.container_extension ?? undefined, added: r.added ?? undefined,
+        streamId: r.streamId, name: r.name, streamIcon: r.streamIcon ?? undefined,
+        rating: r.rating ?? undefined, categoryId: r.categoryId ?? undefined,
+        containerExtension: r.containerExtension ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await db.select<Array<{ category_id: string; name: string; parent_id: number }>>(
-      "SELECT * FROM vod_categories WHERE source_id=?", [a.id]
-    );
+    const catRows = await VodService.LoadVodCategories(a.id);
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
-        categoryId: r.category_id, categoryName: r.name, parentId: r.parent_id,
+        categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,
       }));
     }
   }
