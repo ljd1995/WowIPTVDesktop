@@ -46,7 +46,10 @@ jobs:
 
       - name: Install NSIS
         if: matrix.platform == 'windows-latest'
-        run: choco install nsis -y
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          echo "C:\Program Files (x86)\NSIS" >> $env:GITHUB_PATH
 
       - uses: pnpm/action-setup@v4
         with:
