@@ -59,7 +59,7 @@ func main() {
 		Title:            "WowIPTV",
 		Width:            1280,
 		Height:           800,
-		MinWidth:         720,
+		MinWidth:         800,
 		MinHeight:        520,
 		Frameless:        true,
 		StartState:       application.WindowStateMaximised,
@@ -69,7 +69,7 @@ func main() {
 	winSvc.Win = win
 
 	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(event *application.WindowEvent) {
-		win.SetMinSize(720, 520)
+		win.SetMinSize(800, 520)
 	})
 
 	win.OnWindowEvent(events.Common.WindowDidResize, func(event *application.WindowEvent) {
