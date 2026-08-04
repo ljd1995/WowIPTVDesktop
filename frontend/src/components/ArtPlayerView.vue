@@ -3,7 +3,6 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import ArtPlayer from "artplayer";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { StreamType } from "../types";
 
 const props = defineProps<{
@@ -38,65 +37,6 @@ function typeName(url: string): string {
   if (isM3u8(url)) return "m3u8";
   if (isTs(url) || /\.mkv/i.test(url)) return "mpegts";
   return "";
-}
-
-// Workaround for tao#1087: entering fullscreen while the window is maximized
-// clamps the client rect to the work area (taskbar strip stays white).
-// Unmaximize right before the native fullscreen request so tao's
-// set_fullscreen runs on a non-maximized window, and re-maximize on exit
-// to restore the state the window had before entering fullscreen.
-let patchCount = 0;
-let fullscreenWasMaximized = false;
-const origRequestFullscreen = HTMLElement.prototype.requestFullscreen;
-const origExitFullscreen = document.exitFullscreen.bind(document);
-let exitFullscreenChangeHandler: (() => void) | null = null;
-
-function restoreMaximize() {
-  const win = getCurrentWindow();
-  setTimeout(() => {
-    win.maximize().catch(() => undefined);
-  }, 250);
-}
-
-function patchFullscreenRequest() {
-  patchCount++;
-  if (patchCount > 1) return;
-  HTMLElement.prototype.requestFullscreen = function (options?: FullscreenOptions) {
-    const win = getCurrentWindow();
-    return win
-      .isMaximized()
-      .then((maximized) => {
-        fullscreenWasMaximized = maximized;
-        return maximized ? win.unmaximize() : undefined;
-      })
-      .then(() => origRequestFullscreen.call(this, options));
-  };
-  document.exitFullscreen = () => {
-    const result = origExitFullscreen();
-    if (fullscreenWasMaximized) {
-      fullscreenWasMaximized = false;
-      restoreMaximize();
-    }
-    return result;
-  };
-  exitFullscreenChangeHandler = () => {
-    if (!document.fullscreenElement && fullscreenWasMaximized) {
-      fullscreenWasMaximized = false;
-      restoreMaximize();
-    }
-  };
-  document.addEventListener("fullscreenchange", exitFullscreenChangeHandler);
-}
-
-function restoreFullscreenRequest() {
-  patchCount--;
-  if (patchCount > 0) return;
-  HTMLElement.prototype.requestFullscreen = origRequestFullscreen;
-  document.exitFullscreen = origExitFullscreen;
-  if (exitFullscreenChangeHandler) {
-    document.removeEventListener("fullscreenchange", exitFullscreenChangeHandler);
-    exitFullscreenChangeHandler = null;
-  }
 }
 
 async function play(url: string) {
@@ -189,7 +129,6 @@ async function play(url: string) {
 watch(() => props.url, (u) => { if (u) play(u); });
 
 onMounted(() => {
-  patchFullscreenRequest();
   if (props.url) play(props.url);
 });
 
@@ -204,7 +143,6 @@ function destroy() {
 
 onBeforeUnmount(() => {
   destroy();
-  restoreFullscreenRequest();
 });
 defineExpose({ destroy });
 </script>

@@ -3,7 +3,8 @@ import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { NInput } from "naive-ui";
 import { useI18n } from "vue-i18n";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Events } from "@wailsio/runtime";
+import { WindowService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { Copy, Minus, Search, Square, X } from "@lucide/vue";
 import appIcon from "../assets/app-icon.png";
 
@@ -11,12 +12,11 @@ const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const kw = ref("");
-const win = getCurrentWindow();
 const maximized = ref(false);
 
 onMounted(async () => {
-  maximized.value = await win.isMaximized();
-  win.onResized(() => win.isMaximized().then((m) => (maximized.value = m)));
+  maximized.value = await WindowService.IsMaximised();
+  Events.On("window:resize", (ev) => { maximized.value = ev.data as boolean; });
 });
 
 let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -34,14 +34,14 @@ watch(kw, (v) => {
 </script>
 
 <template>
-  <div class="h-12 flex items-center px-3 border-b border-white/8 glass flex-shrink-0 select-none" data-tauri-drag-region="deep">
+  <div class="h-12 flex items-center px-3 border-b border-white/8 glass flex-shrink-0 select-none" style="--wails-draggable: drag">
     <div class="flex items-center gap-2.5 px-2 h-full flex-shrink-0">
       <span class="w-7 h-7 rounded-lg overflow-hidden flex-shrink-0">
         <img :src="appIcon" class="w-full h-full object-cover" alt="" />
       </span>
       <span class="font-bold text-text-primary text-sm">{{ t("app.name") }}</span>
     </div>
-    <div class="flex-1 flex justify-center px-4 min-w-0">
+    <div class="flex-1 flex justify-center px-4 min-w-0" style="--wails-draggable: no-drag">
       <div class="w-full max-w-md">
         <NInput
           v-model:value="kw"
@@ -54,18 +54,18 @@ watch(kw, (v) => {
         </NInput>
       </div>
     </div>
-    <div class="flex items-center flex-shrink-0 -mr-3">
+    <div class="flex items-center flex-shrink-0 -mr-3" style="--wails-draggable: no-drag">
       <button
         class="w-11 h-12 flex items-center justify-center text-text-secondary hover:bg-white/10 transition-colors"
         title="Minimize"
-        @click="win.minimize()"
+        @click="WindowService.Minimise()"
       >
         <Minus :size="16" />
       </button>
       <button
         class="w-11 h-12 flex items-center justify-center text-text-secondary hover:bg-white/10 transition-colors"
         :title="maximized ? 'Restore' : 'Maximize'"
-        @click="win.toggleMaximize()"
+        @click="WindowService.ToggleMaximise()"
       >
         <Copy v-if="maximized" :size="14" />
         <Square v-else :size="13" />
@@ -73,7 +73,7 @@ watch(kw, (v) => {
       <button
         class="w-11 h-12 flex items-center justify-center text-text-secondary hover:bg-red-500 hover:text-white transition-colors"
         title="Close"
-        @click="win.close()"
+        @click="WindowService.Close()"
       >
         <X :size="16" />
       </button>

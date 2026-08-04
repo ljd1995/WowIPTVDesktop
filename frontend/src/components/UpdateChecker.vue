@@ -3,7 +3,7 @@ import { h, onMounted } from "vue";
 import { NButton, useNotification } from "naive-ui";
 import { useSettingsStore } from "../stores/settingsStore";
 import { checkForUpdate } from "../composables/useUpdateCheck";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { OpenerService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { i18n } from "../i18n";
 
 const settings = useSettingsStore();
@@ -18,7 +18,7 @@ onMounted(() => {
       content: `${i18n.global.t("settings.version")} ${r.version} → ${r.latestVersion}`,
       duration: 10000,
       action: () =>
-        h(NButton, { size: "small", type: "primary", onClick: () => openUrl(r.url) }, {
+        h(NButton, { size: "small", type: "primary", onClick: () => OpenerService.OpenUrl(r.url) }, {
           default: () => i18n.global.t("settings.openDownload"),
         }),
     });

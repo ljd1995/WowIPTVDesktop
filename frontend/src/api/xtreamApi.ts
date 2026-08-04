@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { HttpService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { AuthError, NetworkError, toWowError } from "../errors";
 import type {
   AuthResponse, EpgEntry, LiveCategory, LiveStream,
@@ -19,17 +19,12 @@ export class XtreamApi {
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined) query[k] = String(v);
     }
-    const res = await invoke<{
-      ok: boolean;
-      status: number;
-      body: string;
-      contentType: string;
-    }>("http_request", {
-      url: `${baseUrl(this.source)}player_api.php`,
-      query: { username, password, action, ...query },
-      timeoutMs: 30000,
-      method: "GET",
-    }).catch((e) => {
+    const res = await HttpService.HttpRequest(
+      `${baseUrl(this.source)}player_api.php`,
+      { username, password, action, ...query },
+      30000,
+      "GET"
+    ).catch((e: unknown) => {
       throw new NetworkError(e instanceof Error ? e.message : String(e));
     });
     if (!res.ok) {

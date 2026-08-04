@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { DialogService, FileService, HttpService } from "../../../bindings/wowiptvdesktop/internal/services/index.js";
 import { NAlert, NButton, NInput, NModal, NRadioButton, NRadioGroup } from "naive-ui";
 import { useSourceStore } from "../../stores/sourceStore";
 import { useSyncStore } from "../../stores/syncStore";
@@ -45,13 +44,10 @@ function buildInput() {
 }
 
 async function importFile() {
-  const picked = await open({
-    multiple: false,
-    filters: [{ name: "M3U Playlist", extensions: ["m3u", "m3u8", "txt"] }],
-  }).catch(() => null);
-  if (!picked || Array.isArray(picked)) return;
+  const picked = await DialogService.OpenFile().catch(() => "");
+  if (!picked) return;
   try {
-    const content = await invoke<string>("read_file", { path: picked });
+    const content = await FileService.ReadFile(picked);
     if (!content.trim().startsWith("#EXTM3U")) {
       toast.show(t("settings.importInvalid"), "error");
       return;
@@ -80,9 +76,7 @@ async function testConnection(): Promise<{ ok: boolean; message: string }> {
         const channels = parseM3u(m3uContent.value, "");
         return { ok: channels.length > 0, message: channels.length > 0 ? t("settings.testOk") : t("settings.testFail") };
       }
-      const res = await invoke<{ ok: boolean; status: number }>("http_request", {
-        url: input.serverUrl, query: {}, timeoutMs: 30000, method: "GET",
-      }).catch(() => ({ ok: false, status: 0 }));
+      const res = await HttpService.HttpRequest(input.serverUrl, {}, 30000, "GET").catch(() => ({ ok: false, status: 0 }));
       return { ok: res.ok, message: res.ok ? t("settings.testOk") : `HTTP ${res.status}` };
     }
     const api = new XtreamApi({ id: 0, ...input, isActive: false });

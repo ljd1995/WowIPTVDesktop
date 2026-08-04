@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { AppService, HttpService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 
 export const GITHUB_REPO = "ljd1995/WowIPTVDesktop";
 const API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -22,10 +22,8 @@ export function compareVersions(a: string, b: string): number {
 
 export async function checkForUpdate(): Promise<UpdateResult> {
   try {
-    const current = await invoke<string>("app_version");
-    const res = await invoke<{ ok: boolean; status: number; body: string }>("http_request", {
-      url: API, query: {}, timeoutMs: 15000, method: "GET",
-    });
+    const current = await AppService.AppVersion();
+    const res = await HttpService.HttpRequest(API, {}, 15000, "GET");
     if (!res.ok) return { status: "failed", error: `HTTP ${res.status}` };
     const data = JSON.parse(res.body) as { tag_name?: string; html_url?: string };
     const latest = (data.tag_name ?? "").replace(/^v/i, "");

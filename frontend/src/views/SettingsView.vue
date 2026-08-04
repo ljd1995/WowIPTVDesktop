@@ -2,8 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { NButton, NInput, NRadioButton, NRadioGroup, NSwitch, useDialog, useMessage } from "naive-ui";
-import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { AppService, OpenerService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { useSourceStore } from "../stores/sourceStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useProgressStore } from "../stores/progressStore";
@@ -33,7 +32,7 @@ function saveTmdbKey() {
 onMounted(async () => {
   if (!sourceStore.loaded) await sourceStore.loadSources();
   await progress.loadAll();
-  invoke<string>("app_version").then((v) => (version.value = v)).catch(() => {});
+  AppService.AppVersion().then((v) => (version.value = v)).catch(() => {});
 });
 
 async function handleCheckUpdate() {
@@ -46,7 +45,7 @@ async function handleCheckUpdate() {
         content: `${t("settings.version")} ${r.version} → ${r.latestVersion}`,
         positiveText: t("settings.openDownload"),
         negativeText: t("settings.cancel"),
-        onPositiveClick: () => openUrl(r.url),
+        onPositiveClick: () => OpenerService.OpenUrl(r.url),
       });
     } else if (r.status === "up-to-date") {
       message.success(t("settings.upToDate"));
@@ -166,7 +165,7 @@ function confirmClear(label: string, fn: () => Promise<void>) {
           <NButton size="small" :loading="checking" @click="handleCheckUpdate">
             {{ t("settings.checkUpdate") }}
           </NButton>
-          <NButton size="small" quaternary @click="openUrl(`https://github.com/${GITHUB_REPO}`)">
+          <NButton size="small" quaternary @click="OpenerService.OpenUrl(`https://github.com/${GITHUB_REPO}`)">
             {{ t("settings.github") }}
           </NButton>
         </div>

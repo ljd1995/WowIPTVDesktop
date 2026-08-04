@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { HttpService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 
 const cache = new Map<string, string | null>();
 
@@ -10,7 +10,7 @@ export async function proxyImageUrl(src: string): Promise<string | null> {
   if (!src) return null;
   if (cache.has(src)) return cache.get(src) ?? null;
   try {
-    const res = await invoke<{ base64: string; mime: string }>("http_image", { url: src });
+    const res = await HttpService.HttpImage(src);
     const dataUrl = `data:${res.mime};base64,${res.base64}`;
     cache.set(src, dataUrl);
     return dataUrl;
