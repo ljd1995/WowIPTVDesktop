@@ -6,6 +6,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"wowiptvdesktop/internal/services"
 )
 
 //go:embed all:frontend/dist
@@ -16,7 +18,9 @@ func main() {
 	app = application.New(application.Options{
 		Name:        "WowIPTV",
 		Description: "WowIPTV Desktop (Wails v3)",
-		Services:    []application.Service{},
+		Services: []application.Service{
+			application.NewService(services.NewHttpService()),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
