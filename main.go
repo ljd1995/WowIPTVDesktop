@@ -20,6 +20,11 @@ func main() {
 		Description: "WowIPTV Desktop (Wails v3)",
 		Services: []application.Service{
 			application.NewService(services.NewHttpService()),
+			application.NewService(&services.FileService{}),
+			application.NewService(&services.AppService{}),
+			application.NewService(&services.DialogService{App: app}),
+			application.NewService(&services.OpenerService{App: app}),
+			application.NewService(&services.WindowService{App: app}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
