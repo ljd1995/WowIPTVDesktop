@@ -1,10 +1,9 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
-import { invoke } from "@tauri-apps/api/core";
+import { HttpService, LiveService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { useSourceStore } from "./sourceStore";
 import { XtreamApi } from "../api/xtreamApi";
 import { parseM3u } from "../api/m3uParser";
-import { getDb } from "../db";
 import type { EpgEntry, LiveCategory, LiveStream, Source } from "../types";
 
 export const useLiveStore = defineStore("live", () => {
@@ -36,14 +35,9 @@ export const useLiveStore = defineStore("live", () => {
     const api = new XtreamApi(a);
     const list = await api.getLiveCategories();
     categories.value = list;
-    const db = await getDb();
-    await db.execute("DELETE FROM live_categories WHERE source_id=?", [a.id]);
-    for (const c of list) {
-      await db.execute(
-        "INSERT OR REPLACE INTO live_categories (category_id, source_id, name, parent_id) VALUES (?,?,?,?)",
-        [c.categoryId, a.id, c.categoryName, c.parentId]
-      );
-    }
+    await LiveService.ReplaceLiveCategories(a.id, list.map((c) => ({
+      categoryId: c.categoryId, name: c.categoryName, parentId: c.parentId,
+    })));
   }
 
   async function loadStreams(source?: Source) {
@@ -71,12 +65,7 @@ export const useLiveStore = defineStore("live", () => {
     if (a.m3uContent) {
       text = a.m3uContent;
     } else {
-      const res = await invoke<{ ok: boolean; status: number; body: string }>("http_request", {
-        url: a.serverUrl,
-        query: {},
-        timeoutMs: 30000,
-        method: "GET",
-      }).catch((e) => {
+      const res = await HttpService.HttpRequest(a.serverUrl, {}, 30000, "GET").catch((e) => {
         throw new Error(e instanceof Error ? e.message : String(e));
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -104,24 +93,14 @@ export const useLiveStore = defineStore("live", () => {
   async function cacheStreams(source?: Source) {
     const a = source ?? active.value;
     if (!a) return;
-    const db = await getDb();
-    await db.execute("DELETE FROM live_streams WHERE source_id=?", [a.id]);
-    await db.execute("DELETE FROM live_categories WHERE source_id=?", [a.id]);
-    for (const c of categories.value) {
-      await db.execute(
-        "INSERT OR REPLACE INTO live_categories (category_id, source_id, name, parent_id) VALUES (?,?,?,?)",
-        [c.categoryId, a.id, c.categoryName, c.parentId]
-      );
-    }
-    for (const s of streams.value) {
-      await db.execute(
-        `INSERT OR REPLACE INTO live_streams
-         (stream_id, source_id, name, stream_icon, epg_channel_id, category_id, tv_archive, m3u_url, added)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [s.streamId, a.id, s.name, s.streamIcon ?? null, s.epgChannelId ?? null,
-         s.categoryId ?? null, s.tvArchive ?? 0, s.m3uUrl ?? null, s.added ?? null]
-      );
-    }
+    await LiveService.ReplaceLiveCategories(a.id, categories.value.map((c) => ({
+      categoryId: c.categoryId, name: c.categoryName, parentId: c.parentId,
+    })));
+    await LiveService.ReplaceLiveStreams(a.id, streams.value.map((s) => ({
+      streamId: s.streamId, name: s.name, streamIcon: s.streamIcon ?? null,
+      epgChannelId: s.epgChannelId ?? null, categoryId: s.categoryId ?? null,
+      tvArchive: s.tvArchive ?? 0, m3uUrl: s.m3uUrl ?? null, added: s.added ?? null,
+    })));
   }
 
   async function loadCachedStreams() {
@@ -129,24 +108,18 @@ export const useLiveStore = defineStore("live", () => {
     if (!a) return;
     epgRequested.clear();
     epgFetchQueue.length = 0;
-    const db = await getDb();
-    const rows = await db.select<Array<{
-      stream_id: number; name: string; stream_icon: string | null;
-      epg_channel_id: string | null; category_id: string | null; tv_archive: number | null; m3u_url: string | null; added: string | null;
-    }>>("SELECT * FROM live_streams WHERE source_id=?", [a.id]);
+    const rows = await LiveService.LoadLiveStreams(a.id);
     if (rows.length > 0) {
       streams.value = rows.map((r) => ({
-        streamId: r.stream_id, name: r.name, streamIcon: r.stream_icon ?? undefined,
-        epgChannelId: r.epg_channel_id ?? undefined, categoryId: r.category_id ?? undefined,
-        tvArchive: r.tv_archive ?? 0, m3uUrl: r.m3u_url ?? undefined, added: r.added ?? undefined,
+        streamId: r.streamId, name: r.name, streamIcon: r.streamIcon ?? undefined,
+        epgChannelId: r.epgChannelId ?? undefined, categoryId: r.categoryId ?? undefined,
+        tvArchive: r.tvArchive ?? 0, m3uUrl: r.m3uUrl ?? undefined, added: r.added ?? undefined,
       }));
     }
-    const catRows = await db.select<Array<{ category_id: string; name: string; parent_id: number }>>(
-      "SELECT * FROM live_categories WHERE source_id=?", [a.id]
-    );
+    const catRows = await LiveService.LoadLiveCategories(a.id);
     if (catRows.length > 0) {
       categories.value = catRows.map((r) => ({
-        categoryId: r.category_id, categoryName: r.name, parentId: r.parent_id,
+        categoryId: r.categoryId, categoryName: r.name, parentId: r.parentId,
       }));
     }
   }
@@ -190,17 +163,11 @@ export const useLiveStore = defineStore("live", () => {
   async function cacheEpgOne(streamId: number, entries: EpgEntry[]) {
     const a = active.value;
     if (!a) return;
-    const db = await getDb();
-    await db.execute("DELETE FROM epg_entries WHERE source_id=? AND stream_id=?", [a.id, streamId]);
-    for (const e of entries) {
-      await db.execute(
-        `INSERT OR REPLACE INTO epg_entries
-         (stream_id, epg_id, title, description, start_timestamp, stop_timestamp, now_playing, source_id)
-         VALUES (?,?,?,?,?,?,?,?)`,
-        [streamId, e.epgId ?? null, e.title ?? null, e.description ?? null,
-         e.startTimestamp ?? null, e.stopTimestamp ?? null, e.nowPlaying ?? null, a.id]
-      );
-    }
+    await LiveService.ReplaceEpgForStream(a.id, streamId, entries.map((e) => ({
+      streamId, epgId: e.epgId ?? null, title: e.title ?? null, description: e.description ?? null,
+      startTimestamp: e.startTimestamp ?? null, stopTimestamp: e.stopTimestamp ?? null,
+      nowPlaying: e.nowPlaying ?? null,
+    })));
   }
 
   async function drainEpgQueue() {
@@ -232,36 +199,35 @@ export const useLiveStore = defineStore("live", () => {
   async function cacheEpg(source?: Source) {
     const a = source ?? active.value;
     if (!a) return;
-    const db = await getDb();
-    await db.execute("DELETE FROM epg_entries WHERE source_id=?", [a.id]);
+    const flat: Array<{
+      streamId: number; epgId?: string; title?: string; description?: string;
+      startTimestamp?: number; stopTimestamp?: number; nowPlaying?: number;
+    }> = [];
     for (const [sid, entries] of Object.entries(allEpg.value)) {
       for (const e of entries) {
-        await db.execute(
-          `INSERT OR REPLACE INTO epg_entries
-           (stream_id, epg_id, title, description, start_timestamp, stop_timestamp, now_playing, source_id)
-           VALUES (?,?,?,?,?,?,?,?)`,
-          [Number(sid), e.epgId ?? null, e.title ?? null, e.description ?? null,
-           e.startTimestamp ?? null, e.stopTimestamp ?? null, e.nowPlaying ?? null, a.id]
-        );
+        flat.push({
+          streamId: Number(sid), epgId: e.epgId, title: e.title, description: e.description,
+          startTimestamp: e.startTimestamp, stopTimestamp: e.stopTimestamp, nowPlaying: e.nowPlaying,
+        });
       }
     }
+    await LiveService.ReplaceEpgForSource(a.id, flat.map((e) => ({
+      streamId: e.streamId, epgId: e.epgId ?? null, title: e.title ?? null, description: e.description ?? null,
+      startTimestamp: e.startTimestamp ?? null, stopTimestamp: e.stopTimestamp ?? null, nowPlaying: e.nowPlaying ?? null,
+    })));
   }
 
   async function loadCachedEpg() {
     const a = active.value;
     if (!a) return;
-    const db = await getDb();
-    const rows = await db.select<Array<{
-      stream_id: number; title: string | null; description: string | null;
-      start_timestamp: number | null; stop_timestamp: number | null; now_playing: number | null;
-    }>>("SELECT stream_id, title, description, start_timestamp, stop_timestamp, now_playing FROM epg_entries WHERE source_id=?", [a.id]);
+    const rows = await LiveService.LoadEpg(a.id);
     const map: Record<number, EpgEntry[]> = {};
     for (const r of rows) {
-      if (!map[r.stream_id]) map[r.stream_id] = [];
-      map[r.stream_id].push({
+      if (!map[r.streamId]) map[r.streamId] = [];
+      map[r.streamId].push({
         title: r.title ?? undefined, description: r.description ?? undefined,
-        startTimestamp: r.start_timestamp ?? undefined, stopTimestamp: r.stop_timestamp ?? undefined,
-        nowPlaying: r.now_playing ?? undefined,
+        startTimestamp: r.startTimestamp ?? undefined, stopTimestamp: r.stopTimestamp ?? undefined,
+        nowPlaying: r.nowPlaying ?? undefined,
       });
     }
     allEpg.value = map;
