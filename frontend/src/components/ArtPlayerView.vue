@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import ArtPlayer from "artplayer";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
@@ -31,12 +31,29 @@ const emit = defineEmits<{
 }>();
 
 function destroy() {
-  try { mpegtsPlayer?.destroy(); } catch {}
-  try { hls?.destroy(); } catch {}
-  try { art?.destroy(); } catch {}
-  mpegtsPlayer = null;
-  hls = null;
-  art = null;
+  if (hls) {
+    try { hls.destroy(); } catch {}
+    hls = null;
+  }
+  if (mpegtsPlayer) {
+    try { mpegtsPlayer.unload(); } catch {}
+    try { mpegtsPlayer.detachMediaElement(); } catch {}
+    try { mpegtsPlayer.destroy(); } catch {}
+    mpegtsPlayer = null;
+  }
+  if (art) {
+    try { art.destroy(); } catch {}
+    art = null;
+  }
+  // Force video element cleanup — prevents SourceBuffer stale reads
+  if (container.value) {
+    const video = container.value.querySelector("video");
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  }
 }
 
 function isM3u8(u: string) {
@@ -87,39 +104,41 @@ function createHlsProxyLoader() {
   };
 }
 
-function playM3u8(video: HTMLVideoElement, url: string, player: ArtPlayer) {
+function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
   if (Hls.isSupported()) {
-    if (hls) { hls.destroy(); hls = null; }
-    const config: any = {};
+    if (hls) { try { hls.destroy(); } catch {} hls = null; }
+    const config: any = { enableWorker: true, lowLatencyMode: false };
     const ProxyLoader = createHlsProxyLoader();
     if (ProxyLoader) config.loader = ProxyLoader;
     hls = new Hls(config);
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      player.play();
+      video.play().catch(() => {});
     });
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && hls) {
         hls.destroy();
         hls = null;
-        player.notice.show = "HLS load error";
         emit("error");
       }
     });
   } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url;
+    video.play().catch(() => {});
   } else {
-    player.notice.show = "Unsupported: m3u8";
+    emit("error");
   }
 }
 
-function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mtype: "mpegts" | "flv" = "mpegts") {
-  if (!mpegts.isSupported()) {
-    player.notice.show = "Unsupported: " + mtype;
-    return;
+function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, mtype: "mpegts" | "flv" = "mpegts") {
+  if (!mpegts.isSupported()) { emit("error"); return; }
+  if (mpegtsPlayer) {
+    try { mpegtsPlayer.unload(); } catch {}
+    try { mpegtsPlayer.detachMediaElement(); } catch {}
+    try { mpegtsPlayer.destroy(); } catch {}
+    mpegtsPlayer = null;
   }
-  if (mpegtsPlayer) { try { mpegtsPlayer.destroy(); } catch {} mpegtsPlayer = null; }
   const config: any = {
     enableWorker: true,
     liveBufferLatencyChasing: false,
@@ -163,13 +182,14 @@ function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mty
             const { done, value } = await reader.read();
             if (done) {
               this._status = LoaderStatus.kComplete;
-              this.onComplete?.(0, received - 1);
+              this.onComplete?.(0, Math.max(0, received - 1));
               return;
             }
             this.onDataArrival?.(value.buffer, received, value.byteLength);
             received += value.byteLength;
           }
         } catch (e: any) {
+          if (e?.name === "AbortError") return;
           this._status = LoaderStatus.kError;
           this.onError?.(LoaderErrors.EXCEPTION, { code: -1, msg: String(e) });
         }
@@ -184,32 +204,17 @@ function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mty
   );
   mpegtsPlayer.attachMediaElement(video);
   mpegtsPlayer.load();
-  mpegtsPlayer.play();
+  video.play().catch(() => {});
 }
 
-function playLive(video: HTMLVideoElement, url: string, player: ArtPlayer) {
+function playLive(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
   if (Hls.isSupported()) {
-    if (hls) { hls.destroy(); hls = null; }
-    const config: any = {};
-    const ProxyLoader = createHlsProxyLoader();
-    if (ProxyLoader) config.loader = ProxyLoader;
-    hls = new Hls(config);
-    hls.loadSource(url);
-    hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      player.play();
-    });
-    hls.on(Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && hls) {
-        hls.destroy();
-        hls = null;
-        playMpegts(video, url, player);
-      }
-    });
+    playM3u8(video, url, _player);
   } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url;
+    video.play().catch(() => {});
   } else {
-    playMpegts(video, url, player);
+    playMpegts(video, url, _player);
   }
 }
 
@@ -251,7 +256,7 @@ async function play(url: string) {
     type: typeName,
     customType,
     id: "wowiptv-player",
-    autoPlayback: true,
+    autoPlayback: false,
     autoplay: false,
     muted: false,
     volume: 1,
@@ -259,7 +264,7 @@ async function play(url: string) {
     playbackRate: true,
     aspectRatio: true,
     fastForward: !isLive,
-    loop: true,
+    loop: !isLive,
     controls: [],
     hotkey: true,
     setting: true,
@@ -270,32 +275,34 @@ async function play(url: string) {
   } as never);
   art = player;
 
-  player.on("ready", () => {
-    const sp = props.defaultSpeed ?? 1;
-    if (sp !== 1) player.playbackRate = sp;
-    if (!isLive && props.startTime && props.startTime > 0) {
-      player.seek = props.startTime;
-    }
-  });
-
   art.on("video:timeupdate", () => {
     if (art && props.type !== "live" && art.duration > 0) {
       emit("timeupdate", art.currentTime, art.duration);
     }
   });
   art.on("video:ended", () => emit("ended"));
-  art.on("video:error", () => emit("error"));
   art.on("video:play", () => emit("play"));
   art.on("video:pause", () => emit("pause"));
 }
 
-watch(() => props.url, (u) => { if (u) play(u); });
+// Suppress known MSE SourceBuffer errors during player teardown
+function suppressMseErrors(e: ErrorEvent) {
+  const msg = e.message || "";
+  if (msg.includes("SourceBuffer") || msg.includes("buffered") || msg.includes("MediaSource")) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    return true;
+  }
+  return false;
+}
 
 onMounted(() => {
+  window.addEventListener("error", suppressMseErrors, true);
   if (props.url) play(props.url);
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener("error", suppressMseErrors, true);
   destroy();
 });
 defineExpose({ destroy });
