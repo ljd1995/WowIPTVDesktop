@@ -202,10 +202,10 @@ function onAddSource() {
 
         <div class="py-1">
           <!-- Source List -->
-          <button
+          <div
             v-for="src in sourceStore.sources"
             :key="src.id"
-            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group cursor-pointer"
             :class="src.id === sourceStore.activeSource?.id
               ? 'bg-brand-500/15 text-brand-300'
               : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
@@ -232,7 +232,7 @@ function onAddSource() {
             >
               <RefreshCw :size="12" :class="syncingId === src.id ? 'animate-spin' : ''" />
             </button>
-          </button>
+          </div>
 
           <!-- Divider -->
           <div class="my-1 border-t border-white/5" />
