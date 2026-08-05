@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { NInput } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { Events } from "@wailsio/runtime";
-import { WindowService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
+import { AppService, WindowService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { Copy, Minus, Search, Square, X } from "@lucide/vue";
 import appIcon from "../assets/app-icon.png";
 
@@ -13,9 +13,11 @@ const route = useRoute();
 const { t } = useI18n();
 const kw = ref("");
 const maximized = ref(false);
+const version = ref("");
 
 onMounted(async () => {
   maximized.value = await WindowService.IsMaximised();
+  version.value = await AppService.AppVersion();
   Events.On("window:resize", (ev) => { maximized.value = ev.data as boolean; });
 });
 
@@ -40,6 +42,7 @@ watch(kw, (v) => {
         <img :src="appIcon" class="w-full h-full object-cover" alt="" />
       </span>
       <span class="font-bold text-text-primary text-sm">{{ t("app.name") }}</span>
+      <span v-if="version" class="text-[10px] text-text-secondary/60 font-medium">v{{ version }}</span>
     </div>
     <div class="flex-1 flex justify-center px-4 min-w-0">
       <div class="w-full max-w-md">
