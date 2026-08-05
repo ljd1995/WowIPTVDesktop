@@ -89,6 +89,11 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 		return
 	}
 
+	// Use custom UA from query param if provided
+	if customUA := r.URL.Query().Get("ua"); customUA != "" {
+		proxyReq.Header.Set("User-Agent", customUA)
+	}
+
 	// Forward headers from original request
 	for key, values := range r.Header {
 		lk := strings.ToLower(key)

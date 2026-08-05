@@ -75,7 +75,10 @@ function ua(): string {
 
 function proxied(url: string): string {
   if (!proxyOrigin) return url;
-  return `${proxyOrigin}/proxy?url=${encodeURIComponent(url)}`;
+  const agent = ua();
+  let base = `${proxyOrigin}/proxy?url=${encodeURIComponent(url)}`;
+  if (agent) base += `&ua=${encodeURIComponent(agent)}`;
+  return base;
 }
 
 function guessTypeFromUrl(url: string): "m3u8" | "mpegts" | "flv" | "mp4" | "" {
