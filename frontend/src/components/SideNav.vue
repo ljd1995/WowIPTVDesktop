@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { Tv, Film, Clapperboard, CalendarRange, Star, History, Clock3, Settings, RefreshCw, ChevronDown, Plus, Check } from "@lucide/vue";
+import { Tv, Film, Clapperboard, CalendarRange, Star, History, Clock3, Settings, RefreshCw, ChevronDown, Plus } from "@lucide/vue";
 import { NPopover, useMessage } from "naive-ui";
 import { useSourceStore } from "../stores/sourceStore";
 import { useSyncStore } from "../stores/syncStore";
@@ -169,93 +169,76 @@ function onAddSource() {
 
     <!-- Source Selector -->
     <div v-if="!collapsed && sourceStore.sources.length" class="mx-2 mb-1 px-2">
-      <div class="flex items-center gap-1">
-        <NPopover
-          v-model:show="sourcePopoverOpen"
-          trigger="click"
-          placement="top"
-          :show-arrow="false"
-          :style="{ width: '220px' }"
-          :delay="50"
-          :duration="100"
-        >
-          <template #trigger>
-            <button
-              class="flex-1 min-w-0 flex items-center gap-2 px-3 h-8 rounded-lg transition-colors text-left"
-              :class="sourcePopoverOpen ? 'bg-white/10 text-text-primary' : 'text-text-secondary hover:bg-white/5'"
-              :disabled="switching || sync.syncing"
+      <NPopover
+        v-model:show="sourcePopoverOpen"
+        trigger="click"
+        placement="top"
+        :show-arrow="false"
+        :style="{ width: '196px' }"
+        :delay="50"
+        :duration="100"
+      >
+        <template #trigger>
+          <button
+            class="w-full flex items-center gap-2 px-3 h-8 rounded-lg transition-colors text-left"
+            :class="sourcePopoverOpen ? 'bg-white/10 text-text-primary' : 'text-text-secondary hover:bg-white/5'"
+            :disabled="switching || sync.syncing"
+          >
+            <span class="text-sm truncate flex-1 min-w-0">{{ sourceStore.activeSource?.name ?? "—" }}</span>
+            <span
+              v-if="sourceStore.activeSource"
+              class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+              :class="sourceStore.activeSource.type === 'xtream'
+                ? 'bg-blue-500/20 text-blue-300'
+                : 'bg-emerald-500/20 text-emerald-300'"
             >
-              <span class="text-sm truncate">{{ sourceStore.activeSource?.name ?? "—" }}</span>
-              <span
-                v-if="sourceStore.activeSource"
-                class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-                :class="sourceStore.activeSource.type === 'xtream'
-                  ? 'bg-blue-500/20 text-blue-300'
-                  : 'bg-emerald-500/20 text-emerald-300'"
-              >
-                {{ sourceStore.activeSource.type === "xtream" ? "XT" : "M3U" }}
-              </span>
-              <ChevronDown :size="12" class="flex-shrink-0 ml-auto transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
-            </button>
-          </template>
-          <div class="py-1">
-            <div
-              v-for="src in sourceStore.sources"
-              :key="src.id"
-              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group cursor-pointer"
-              :class="src.id === sourceStore.activeSource?.id
-                ? 'bg-brand-500/15 text-brand-300'
-                : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
-              @click="onSwitch(src.id)"
+              {{ sourceStore.activeSource.type === "xtream" ? "XT" : "M3U" }}
+            </span>
+            <ChevronDown :size="12" class="flex-shrink-0 transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
+          </button>
+        </template>
+        <div class="py-1">
+          <div
+            v-for="src in sourceStore.sources"
+            :key="src.id"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left cursor-pointer"
+            :class="src.id === sourceStore.activeSource?.id
+              ? 'bg-brand-500/15 text-brand-300'
+              : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
+            @click="onSwitch(src.id)"
+          >
+            <div class="flex-1 min-w-0 text-sm truncate">{{ src.name }}</div>
+            <span
+              class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+              :class="src.type === 'xtream'
+                ? 'bg-blue-500/20 text-blue-400'
+                : 'bg-emerald-500/20 text-emerald-400'"
             >
-              <Check v-if="src.id === sourceStore.activeSource?.id" :size="14" class="flex-shrink-0 text-brand-400" />
-              <div v-else class="w-[14px] flex-shrink-0" />
-              <div class="flex-1 min-w-0">
-                <div class="text-sm truncate">{{ src.name }}</div>
-              </div>
-              <span
-                class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-                :class="src.type === 'xtream'
-                  ? 'bg-blue-500/20 text-blue-400'
-                  : 'bg-emerald-500/20 text-emerald-400'"
-              >
-                {{ src.type === "xtream" ? "XT" : "M3U" }}
-              </span>
-              <button
-                class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-text-secondary hover:text-brand-300"
-                :title="t('settings.sync')"
-                :disabled="syncingId === src.id"
-                @click="onSyncSource(src, $event)"
-              >
-                <RefreshCw :size="12" :class="syncingId === src.id ? 'animate-spin' : ''" />
-              </button>
-            </div>
-            <div class="my-1 border-t border-white/5" />
+              {{ src.type === "xtream" ? "XT" : "M3U" }}
+            </span>
+          </div>
+          <div class="my-1 border-t border-white/5" />
+          <div class="flex items-center px-3 py-2 gap-2">
             <button
-              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left text-text-secondary hover:bg-white/5 hover:text-brand-300"
+              class="flex-1 flex items-center gap-2 text-left text-text-secondary hover:text-brand-300 transition-colors"
               @click="onAddSource"
             >
               <Plus :size="14" class="flex-shrink-0" />
               <span class="text-sm">{{ t("settings.addSource") }}</span>
             </button>
+            <div class="w-px h-4 bg-white/10 flex-shrink-0" />
+            <button
+              class="flex items-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors flex-shrink-0"
+              :title="t('settings.sync')"
+              :disabled="syncingId != null || !sourceStore.activeSource"
+              @click="sourceStore.activeSource && onSyncSource(sourceStore.activeSource, $event)"
+            >
+              <RefreshCw :size="12" :class="syncingId != null ? 'animate-spin' : ''" />
+              <span class="text-xs">{{ t("settings.sync") }}</span>
+            </button>
           </div>
-        </NPopover>
-        <button
-          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-text-secondary hover:bg-white/10 hover:text-brand-300 transition-colors"
-          :title="t('settings.sync')"
-          :disabled="sync.syncing || !sourceStore.activeSource"
-          @click="onSyncSource(sourceStore.activeSource!, $event)"
-        >
-          <RefreshCw :size="14" :class="sync.syncing ? 'animate-spin' : ''" />
-        </button>
-        <button
-          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-text-secondary hover:bg-white/10 hover:text-brand-300 transition-colors"
-          :title="t('settings.addSource')"
-          @click="onAddSource"
-        >
-          <Plus :size="14" />
-        </button>
-      </div>
+        </div>
+      </NPopover>
     </div>
 
     <button
