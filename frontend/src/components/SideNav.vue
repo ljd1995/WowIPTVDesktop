@@ -2,13 +2,14 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { Tv, Film, Clapperboard, CalendarRange, Star, History, Clock3, Settings, RefreshCw } from "@lucide/vue";
-import { NSelect, useMessage } from "naive-ui";
+import { Tv, Film, Clapperboard, CalendarRange, Star, History, Clock3, Settings, RefreshCw, ChevronDown, Plus, Check } from "@lucide/vue";
+import { NPopover, useMessage } from "naive-ui";
 import { useSourceStore } from "../stores/sourceStore";
 import { useSyncStore } from "../stores/syncStore";
 import { useLiveStore } from "../stores/liveStore";
 import { usePlayerStore } from "../stores/playerStore";
 import { useTheme } from "../composables/useTheme";
+import type { Source } from "../types";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -20,6 +21,9 @@ const playerStore = usePlayerStore();
 const message = useMessage();
 const switching = ref(false);
 useTheme();
+
+const sourcePopoverOpen = ref(false);
+const syncingId = ref<number | null>(null);
 
 const winWidth = ref(window.innerWidth);
 function onResize() { winWidth.value = window.innerWidth; }
@@ -70,7 +74,9 @@ const items = computed(() => {
 const moviesSeriesRoutes = /^\/(movies|series)(\/|$)/;
 
 async function onSwitch(id: number) {
+  if (id === sourceStore.activeSource?.id) return;
   switching.value = true;
+  sourcePopoverOpen.value = false;
   try {
     const oldType = sourceStore.activeSource?.type;
     const newType = sourceStore.sources.find((x) => x.id === id)?.type;
@@ -93,15 +99,22 @@ async function onSwitch(id: number) {
   }
 }
 
-async function onSync() {
-  const a = sourceStore.activeSource;
-  if (!a) return;
+async function onSyncSource(src: Source, e: Event) {
+  e.stopPropagation();
+  syncingId.value = src.id;
   try {
-    await sync.syncSource(a);
+    await sync.syncSource(src);
     message.success(t("settings.syncOk"));
-  } catch (e) {
-    message.error(`${t("settings.syncFail")}: ${e instanceof Error ? e.message : String(e)}`);
+  } catch (e2) {
+    message.error(`${t("settings.syncFail")}: ${e2 instanceof Error ? e2.message : String(e2)}`);
+  } finally {
+    syncingId.value = null;
   }
+}
+
+function onAddSource() {
+  sourcePopoverOpen.value = false;
+  router.push("/settings");
 }
 </script>
 
@@ -153,26 +166,89 @@ async function onSync() {
         </div>
       </div>
     </div>
+
+    <!-- Source Selector -->
     <div v-if="!collapsed && sourceStore.sources.length" class="mx-2 mb-1 px-2">
-      <div class="flex items-center gap-1.5">
-        <NSelect
-          size="small"
-          class="flex-1 min-w-0"
-          :value="sourceStore.activeSource?.id ?? null"
-          :options="sourceStore.sources.map((s) => ({ label: s.name, value: s.id }))"
-          :disabled="switching || sync.syncing"
-          @update:value="(v: number | null) => v != null && v !== sourceStore.activeSource?.id && onSwitch(v)"
-        />
-        <button
-          class="w-8 h-8 rounded-lg flex items-center justify-center text-text-secondary hover:bg-white/10 hover:text-brand-300 transition-colors flex-shrink-0"
-          :title="t('settings.sync')"
-          :disabled="sync.syncing || !sourceStore.activeSource"
-          @click="onSync"
-        >
-          <RefreshCw :size="14" :class="sync.syncing ? 'animate-spin' : ''" />
-        </button>
-      </div>
+      <NPopover
+        v-model:show="sourcePopoverOpen"
+        trigger="click"
+        placement="top"
+        :show-arrow="false"
+        :style="{ width: '220px' }"
+        :delay="50"
+        :duration="100"
+      >
+        <template #trigger>
+          <button
+            class="w-full flex items-center gap-2 px-3 h-9 rounded-xl transition-colors text-left"
+            :class="sourcePopoverOpen ? 'bg-white/10 text-text-primary' : 'text-text-secondary hover:bg-white/5'"
+            :disabled="switching || sync.syncing"
+          >
+            <div class="flex-1 min-w-0 flex items-center gap-2">
+              <span class="text-sm truncate">{{ sourceStore.activeSource?.name ?? "—" }}</span>
+              <span
+                v-if="sourceStore.activeSource"
+                class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+                :class="sourceStore.activeSource.type === 'xtream'
+                  ? 'bg-blue-500/20 text-blue-300'
+                  : 'bg-emerald-500/20 text-emerald-300'"
+              >
+                {{ sourceStore.activeSource.type === "xtream" ? "XT" : "M3U" }}
+              </span>
+            </div>
+            <ChevronDown :size="14" class="flex-shrink-0 transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
+          </button>
+        </template>
+
+        <div class="py-1">
+          <!-- Source List -->
+          <button
+            v-for="src in sourceStore.sources"
+            :key="src.id"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group"
+            :class="src.id === sourceStore.activeSource?.id
+              ? 'bg-brand-500/15 text-brand-300'
+              : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
+            @click="onSwitch(src.id)"
+          >
+            <Check v-if="src.id === sourceStore.activeSource?.id" :size="14" class="flex-shrink-0 text-brand-400" />
+            <div v-else class="w-[14px] flex-shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="text-sm truncate">{{ src.name }}</div>
+            </div>
+            <span
+              class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+              :class="src.type === 'xtream'
+                ? 'bg-blue-500/20 text-blue-400'
+                : 'bg-emerald-500/20 text-emerald-400'"
+            >
+              {{ src.type === "xtream" ? "XT" : "M3U" }}
+            </span>
+            <button
+              class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-text-secondary hover:text-brand-300"
+              :title="t('settings.sync')"
+              :disabled="syncingId === src.id"
+              @click="onSyncSource(src, $event)"
+            >
+              <RefreshCw :size="12" :class="syncingId === src.id ? 'animate-spin' : ''" />
+            </button>
+          </button>
+
+          <!-- Divider -->
+          <div class="my-1 border-t border-white/5" />
+
+          <!-- Add Source -->
+          <button
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left text-text-secondary hover:bg-white/5 hover:text-brand-300"
+            @click="onAddSource"
+          >
+            <Plus :size="14" class="flex-shrink-0" />
+            <span class="text-sm">{{ t("settings.addSource") }}</span>
+          </button>
+        </div>
+      </NPopover>
     </div>
+
     <button
       class="flex items-center gap-3 mx-2 px-3 h-11 rounded-xl transition-colors"
       :class="[
