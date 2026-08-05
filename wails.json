@@ -1,6 +1,7 @@
 $schema: https://wails.io/schemas/config.v3.json
 id: com.dream.wowiptvdesktop
 name: WowIPTV
+version: 0.1.1
 outputfilename: WowIPTV
 frontend:dir: frontend
 frontend:install: npm install

@@ -14,6 +14,8 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+var version = "0.1.1"
+
 func main() {
 	var app *application.App
 	var win *application.WebviewWindow
@@ -39,7 +41,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(services.NewHttpService()),
 			application.NewService(&services.FileService{}),
-			application.NewService(&services.AppService{}),
+			application.NewService(&services.AppService{Version: version}),
 			application.NewService(dialogSvc),
 			application.NewService(openerSvc),
 			application.NewService(winSvc),
