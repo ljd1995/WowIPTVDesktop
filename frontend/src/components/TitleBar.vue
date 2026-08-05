@@ -41,8 +41,8 @@ watch(kw, (v) => {
       <span class="w-7 h-7 rounded-lg overflow-hidden flex-shrink-0">
         <img :src="appIcon" class="w-full h-full object-cover" alt="" />
       </span>
-      <span class="font-bold text-text-primary text-sm">{{ t("app.name") }}</span>
-      <span v-if="version" class="text-[10px] text-text-secondary/60 font-medium">v{{ version }}</span>
+      <span class="font-bold text-base bg-gradient-to-r from-brand-500 via-brand-400 to-brand-700 bg-clip-text text-transparent">{{ t("app.name") }}</span>
+      <span v-if="version" class="text-xs text-text-secondary/60 font-medium">v{{ version }}</span>
     </div>
     <div class="flex-1 flex justify-center px-4 min-w-0">
       <div class="w-full max-w-md">
