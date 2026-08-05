@@ -35,9 +35,7 @@ func main() {
 	app = application.New(application.Options{
 		Name:        "WowIPTV",
 		Description: "WowIPTV Desktop (Wails v3)",
-		Windows: application.WindowsOptions{
-			AdditionalBrowserArgs: []string{"--disable-web-security"},
-		},
+		Windows: application.WindowsOptions{},
 		Services: []application.Service{
 			application.NewService(services.NewHttpService()),
 			application.NewService(&services.FileService{}),
