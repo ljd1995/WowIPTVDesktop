@@ -1,5 +1,6 @@
 import { HttpService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { AuthError, NetworkError, toWowError } from "../errors";
+import { useSettingsStore } from "../stores/settingsStore";
 import type {
   AuthResponse, EpgEntry, LiveCategory, LiveStream,
   SeriesCategory, SeriesInfo, SeriesItem, Source,
@@ -19,11 +20,13 @@ export class XtreamApi {
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined) query[k] = String(v);
     }
+    const settingsStore = useSettingsStore();
     const res = await HttpService.HttpRequest(
       `${baseUrl(this.source)}player_api.php`,
       { username, password, action, ...query },
       30000,
-      "GET"
+      "GET",
+      settingsStore.globalUserAgent
     ).catch((e: unknown) => {
       throw new NetworkError(e instanceof Error ? e.message : String(e));
     });

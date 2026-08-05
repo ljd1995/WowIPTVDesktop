@@ -1,4 +1,5 @@
 import { AppService, HttpService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
+import { useSettingsStore } from "../stores/settingsStore";
 
 export const GITHUB_REPO = "ljd1995/WowIPTVDesktop";
 const API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -23,7 +24,8 @@ export function compareVersions(a: string, b: string): number {
 export async function checkForUpdate(): Promise<UpdateResult> {
   try {
     const current = await AppService.AppVersion();
-    const res = await HttpService.HttpRequest(API, {}, 15000, "GET");
+    const settingsStore = useSettingsStore();
+    const res = await HttpService.HttpRequest(API, {}, 15000, "GET", settingsStore.globalUserAgent);
     if (!res.ok) return { status: "failed", error: `HTTP ${res.status}` };
     const data = JSON.parse(res.body) as { tag_name?: string; html_url?: string };
     const latest = (data.tag_name ?? "").replace(/^v/i, "");

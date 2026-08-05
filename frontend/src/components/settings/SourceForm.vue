@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { DialogService, FileService, HttpService } from "../../../bindings/wowiptvdesktop/internal/services/index.js";
 import { NAlert, NButton, NInput, NModal, NRadioButton, NRadioGroup } from "naive-ui";
 import { useSourceStore } from "../../stores/sourceStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useSyncStore } from "../../stores/syncStore";
 import { useToast } from "../../composables/useToast";
 import { XtreamApi } from "../../api/xtreamApi";
@@ -76,7 +77,8 @@ async function testConnection(): Promise<{ ok: boolean; message: string }> {
         const channels = parseM3u(m3uContent.value, "");
         return { ok: channels.length > 0, message: channels.length > 0 ? t("settings.testOk") : t("settings.testFail") };
       }
-      const res = await HttpService.HttpRequest(input.serverUrl, {}, 30000, "GET").catch(() => ({ ok: false, status: 0 }));
+      const settingsStore = useSettingsStore();
+      const res = await HttpService.HttpRequest(input.serverUrl, {}, 30000, "GET", settingsStore.globalUserAgent).catch(() => ({ ok: false, status: 0 }));
       return { ok: res.ok, message: res.ok ? t("settings.testOk") : `HTTP ${res.status}` };
     }
     const api = new XtreamApi({ id: 0, ...input, isActive: false });

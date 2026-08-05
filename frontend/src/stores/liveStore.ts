@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { HttpService, LiveService } from "../../bindings/wowiptvdesktop/internal/services/index.js";
 import { useSourceStore } from "./sourceStore";
+import { useSettingsStore } from "./settingsStore";
 import { XtreamApi } from "../api/xtreamApi";
 import { parseM3u } from "../api/m3uParser";
 import type { EpgEntry, LiveCategory, LiveStream, Source } from "../types";
@@ -65,7 +66,8 @@ export const useLiveStore = defineStore("live", () => {
     if (a.m3uContent) {
       text = a.m3uContent;
     } else {
-      const res = await HttpService.HttpRequest(a.serverUrl, {}, 30000, "GET").catch((e) => {
+      const settingsStore = useSettingsStore();
+      const res = await HttpService.HttpRequest(a.serverUrl, {}, 30000, "GET", settingsStore.globalUserAgent).catch((e) => {
         throw new Error(e instanceof Error ? e.message : String(e));
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

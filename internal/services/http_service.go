@@ -116,7 +116,7 @@ func urlencode(s string) string {
 	return b.String()
 }
 
-func (h *HttpService) HttpRequest(url string, query map[string]string, timeoutMs int64, method string) (HttpResponse, error) {
+func (h *HttpService) HttpRequest(url string, query map[string]string, timeoutMs int64, method string, userAgent string) (HttpResponse, error) {
 	full := buildURL(url, query)
 	key := h.cacheKey(full)
 	if body, ct, ok := h.cacheGet(key, h.maxAge); ok {
@@ -131,7 +131,7 @@ func (h *HttpService) HttpRequest(url string, query map[string]string, timeoutMs
 	if err != nil {
 		return HttpResponse{}, err
 	}
-	req.Header.Set("User-Agent", "WowIPTV/0.1")
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := client.Do(req)
 	if err != nil {
 		return HttpResponse{}, err

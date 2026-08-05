@@ -17,6 +17,6 @@ export function HttpImage(url: string): $CancellablePromise<$models.ImageRespons
     return $Call.ByID(356898662, url);
 }
 
-export function HttpRequest(url: string, query: { [_ in string]?: string } | null, timeoutMs: number, method: string): $CancellablePromise<$models.HttpResponse> {
-    return $Call.ByID(4062574246, url, query, timeoutMs, method);
+export function HttpRequest(url: string, query: { [_ in string]?: string } | null, timeoutMs: number, method: string, userAgent: string): $CancellablePromise<$models.HttpResponse> {
+    return $Call.ByID(4062574246, url, query, timeoutMs, method, userAgent);
 }
