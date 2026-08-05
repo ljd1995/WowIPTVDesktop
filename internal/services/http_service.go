@@ -164,33 +164,37 @@ func (h *HttpService) HttpHead(url string, userAgent string) (HeadResponse, erro
 		userAgent = "WowIPTV/0.1"
 	}
 	client := &http.Client{
-		Timeout: 5 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 10 {
-				return fmt.Errorf("too many redirects")
-			}
-			req.Header.Set("User-Agent", userAgent)
-			return nil
-		},
+		Timeout:       5 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return HeadResponse{}, err
-	}
-	req.Header.Set("User-Agent", userAgent)
-	resp, err := client.Do(req)
-	if err != nil {
-		return HeadResponse{}, err
-	}
-	defer func() {
+	cur := url
+	for i := 0; i < 10; i++ {
+		req, err := http.NewRequest(http.MethodHead, cur, nil)
+		if err != nil {
+			return HeadResponse{}, err
+		}
+		req.Header.Set("User-Agent", userAgent)
+		resp, err := client.Do(req)
+		if err != nil {
+			return HeadResponse{}, err
+		}
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
-	}()
-	return HeadResponse{
-		Ok:          resp.StatusCode >= 200 && resp.StatusCode < 300,
-		Status:      resp.StatusCode,
-		ContentType: resp.Header.Get("Content-Type"),
-	}, nil
+		ct := resp.Header.Get("Content-Type")
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return HeadResponse{Ok: true, Status: resp.StatusCode, ContentType: ct}, nil
+		}
+		loc := resp.Header.Get("Location")
+		if loc == "" {
+			return HeadResponse{Ok: false, Status: resp.StatusCode, ContentType: ct}, nil
+		}
+		if loc[0] == '/' {
+			cur = resp.Request.URL.Scheme + "://" + resp.Request.URL.Host + loc
+		} else {
+			cur = loc
+		}
+	}
+	return HeadResponse{Ok: false, Status: 0, ContentType: ""}, fmt.Errorf("too many redirects")
 }
 
 func (h *HttpService) HttpImage(url string) (ImageResponse, error) {
