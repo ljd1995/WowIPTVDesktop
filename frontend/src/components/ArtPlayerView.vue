@@ -293,9 +293,26 @@ async function play(url: string) {
   art.on("video:pause", () => { if (seq === playSeq) emit("pause"); });
 }
 
-function suppressMseErrors(e: ErrorEvent) {
-  const msg = e.message || "";
-  if (msg.includes("SourceBuffer") || msg.includes("buffered") || msg.includes("MediaSource")) {
+function isMseError(msg: string) {
+  return msg.includes("SourceBuffer") || msg.includes("buffered") ||
+    msg.includes("MediaSource") || msg.includes("appendMediaSegment") ||
+    msg.includes("remove") || msg.includes("MediaSource");
+}
+
+function suppressMseError(e: Event) {
+  const msg = (e as ErrorEvent).message || "";
+  if (isMseError(msg)) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    return true;
+  }
+  return false;
+}
+
+function suppressMseRejection(e: PromiseRejectionEvent) {
+  const reason = e.reason;
+  const msg = reason?.message || String(reason || "");
+  if (isMseError(msg)) {
     e.stopImmediatePropagation();
     e.preventDefault();
     return true;
@@ -304,12 +321,14 @@ function suppressMseErrors(e: ErrorEvent) {
 }
 
 onMounted(() => {
-  window.addEventListener("error", suppressMseErrors, true);
+  window.addEventListener("error", suppressMseError, true);
+  window.addEventListener("unhandledrejection", suppressMseRejection, true);
   if (props.url) play(props.url);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener("error", suppressMseErrors, true);
+  window.removeEventListener("error", suppressMseError, true);
+  window.removeEventListener("unhandledrejection", suppressMseRejection, true);
   destroy();
 });
 defineExpose({ destroy });
