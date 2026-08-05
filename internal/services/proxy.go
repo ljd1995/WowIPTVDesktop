@@ -90,7 +90,8 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 	}
 
 	// Use custom UA from query param if provided
-	if customUA := r.URL.Query().Get("ua"); customUA != "" {
+	customUA := r.URL.Query().Get("ua")
+	if customUA != "" {
 		proxyReq.Header.Set("User-Agent", customUA)
 	}
 
@@ -100,6 +101,10 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 		if lk == "host" || lk == "origin" || lk == "referer" ||
 			lk == "sec-fetch-dest" || lk == "sec-fetch-mode" || lk == "sec-fetch-site" ||
 			lk == "accept-encoding" {
+			continue
+		}
+		// When custom UA is set, skip forwarding browser's User-Agent
+		if customUA != "" && lk == "user-agent" {
 			continue
 		}
 		for _, v := range values {
