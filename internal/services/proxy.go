@@ -100,10 +100,8 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 		}
 	}
 
-	// Send a non-browser User-Agent so servers don't return fake content
-	if proxyReq.Header.Get("User-Agent") == "" {
-		proxyReq.Header.Set("User-Agent", "Mozilla/5.0")
-	}
+	// Do NOT set User-Agent by default — the server at live.catvod.com
+	// returns fake content when it detects a browser UA string.
 
 	resp, err := http.DefaultClient.Do(proxyReq)
 	if err != nil {

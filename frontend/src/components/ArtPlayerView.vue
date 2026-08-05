@@ -64,37 +64,35 @@ async function detectContentType(url: string): Promise<"m3u8" | "mpegts" | "flv"
   return "";
 }
 
+function createHlsProxyLoader() {
+  if (!proxyOrigin) return undefined;
+  const OrigLoader: any = (Hls as any).DefaultConfig.loader;
+  return class ProxyHlsLoader extends OrigLoader {
+    _impl: any;
+    constructor(cfg: any) {
+      super(cfg);
+      this._impl = new OrigLoader(cfg);
+    }
+    load(context: any, cfg: any, callbacks: any) {
+      const pUrl = proxied(context.url);
+      const origSuccess = callbacks.onSuccess;
+      callbacks.onSuccess = (resp: any, stats: any, ctx: any, nd: any) => {
+        if (resp.url) resp.url = context.url;
+        origSuccess(resp, stats, ctx, nd);
+      };
+      this._impl.load({ ...context, url: pUrl }, cfg, callbacks);
+    }
+    abort() { this._impl.abort(); }
+    destroy() { this._impl.destroy(); }
+  };
+}
+
 function playM3u8(video: HTMLVideoElement, url: string, player: ArtPlayer) {
   if (Hls.isSupported()) {
     if (hls) { hls.destroy(); hls = null; }
     const config: any = {};
-    if (proxyOrigin) {
-      const OrigLoader: any = (Hls as any).DefaultConfig.loader;
-      config.loader = class ProxyHlsLoader extends OrigLoader {
-        _impl: any;
-        constructor(cfg: any) {
-          super(cfg);
-          this._impl = new OrigLoader(cfg);
-        }
-        load(context: any, cfg: any, callbacks: any) {
-          const pUrl = proxied(context.url);
-          const origSuccess = callbacks.onSuccess;
-          callbacks.onSuccess = (resp: any, stats: any, ctx: any, nd: any) => {
-            if (resp.url) resp.url = context.url;
-            origSuccess(resp, stats, ctx, nd);
-          };
-          this._impl.load({ ...context, url: pUrl }, cfg, callbacks);
-        }
-        abort() { this._impl.abort(); }
-        destroy() { this._impl.destroy(); }
-      };
-    }
-    const u = ua();
-    if (u) {
-      config.xhrSetup = (xhr: XMLHttpRequest, _url: string) => {
-        xhr.setRequestHeader("User-Agent", u);
-      };
-    }
+    const ProxyLoader = createHlsProxyLoader();
+    if (ProxyLoader) config.loader = ProxyLoader;
     hls = new Hls(config);
     hls.loadSource(url);
     hls.attachMedia(video);
@@ -129,25 +127,22 @@ function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mty
     lazyLoadMaxDuration: 180,
     lazyLoadRecoverDuration: 30,
   };
-  const u = ua();
-  if (u) {
-    config.headers = { "User-Agent": u };
-  }
   if (proxyOrigin) {
     const m: any = mpegts;
-    const OrigLoader: any = m.BaseLoader;
     const LoaderStatus: any = m.LoaderStatus;
     const LoaderErrors: any = m.LoaderErrors;
-    config.customLoader = class ProxyMpegtsLoader extends OrigLoader {
+    config.customLoader = class ProxyMpegtsLoader {
       _abortCtrl: AbortController | null = null;
       _url = "";
-      constructor(_seekHandler: any, _cfg: any) {
-        super("proxy-loader");
-        (this as any)._needStash = true;
-      }
+      _status = 0;
+      _needStash = true;
+      onError: any = null;
+      onComplete: any = null;
+      onDataArrival: any = null;
+      constructor() {}
       static isSupported() { return true; }
       open(dataSource: any, _range: any) {
-        (this as any)._status = LoaderStatus.kConnecting;
+        this._status = LoaderStatus.kConnecting;
         this._url = dataSource?.url || dataSource;
         this._abortCtrl = new AbortController();
         void this._doFetch();
@@ -157,26 +152,26 @@ function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mty
           const pUrl = proxied(this._url);
           const resp = await fetch(pUrl, { signal: this._abortCtrl?.signal });
           if (!resp.ok || !resp.body) {
-            (this as any)._status = LoaderStatus.kError;
-            (this as any).onError?.(LoaderErrors.HTTP_STATUS_CODE_INVALID, { code: resp.status });
+            this._status = LoaderStatus.kError;
+            this.onError?.(LoaderErrors.HTTP_STATUS_CODE_INVALID, { code: resp.status });
             return;
           }
-          (this as any)._status = LoaderStatus.kBuffering;
+          this._status = LoaderStatus.kBuffering;
           const reader = resp.body.getReader();
           let received = 0;
           for (;;) {
             const { done, value } = await reader.read();
             if (done) {
-              (this as any)._status = LoaderStatus.kComplete;
-              (this as any).onComplete?.(0, received - 1);
+              this._status = LoaderStatus.kComplete;
+              this.onComplete?.(0, received - 1);
               return;
             }
-            (this as any).onDataArrival?.(value.buffer, received, value.byteLength);
+            this.onDataArrival?.(value.buffer, received, value.byteLength);
             received += value.byteLength;
           }
         } catch (e: any) {
-          (this as any)._status = LoaderStatus.kError;
-          (this as any).onError?.(LoaderErrors.EXCEPTION, { code: -1, msg: String(e) });
+          this._status = LoaderStatus.kError;
+          this.onError?.(LoaderErrors.EXCEPTION, { code: -1, msg: String(e) });
         }
       }
       abort() { this._abortCtrl?.abort(); }
@@ -196,33 +191,8 @@ function playLive(video: HTMLVideoElement, url: string, player: ArtPlayer) {
   if (Hls.isSupported()) {
     if (hls) { hls.destroy(); hls = null; }
     const config: any = {};
-    if (proxyOrigin) {
-      const OrigLoader: any = (Hls as any).DefaultConfig.loader;
-      config.loader = class ProxyHlsLoader extends OrigLoader {
-        _impl: any;
-        constructor(cfg: any) {
-          super(cfg);
-          this._impl = new OrigLoader(cfg);
-        }
-        load(context: any, cfg: any, callbacks: any) {
-          const pUrl = proxied(context.url);
-          const origSuccess = callbacks.onSuccess;
-          callbacks.onSuccess = (resp: any, stats: any, ctx: any, nd: any) => {
-            if (resp.url) resp.url = context.url;
-            origSuccess(resp, stats, ctx, nd);
-          };
-          this._impl.load({ ...context, url: pUrl }, cfg, callbacks);
-        }
-        abort() { this._impl.abort(); }
-        destroy() { this._impl.destroy(); }
-      };
-    }
-    const u = ua();
-    if (u) {
-      config.xhrSetup = (xhr: XMLHttpRequest, _url: string) => {
-        xhr.setRequestHeader("User-Agent", u);
-      };
-    }
+    const ProxyLoader = createHlsProxyLoader();
+    if (ProxyLoader) config.loader = ProxyLoader;
     hls = new Hls(config);
     hls.loadSource(url);
     hls.attachMedia(video);
