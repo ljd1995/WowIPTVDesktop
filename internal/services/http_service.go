@@ -163,8 +163,17 @@ func (h *HttpService) HttpHead(url string, userAgent string) (HeadResponse, erro
 	if userAgent == "" {
 		userAgent = "WowIPTV/0.1"
 	}
-	client := &http.Client{Timeout: 5 * time.Second}
-	req, err := http.NewRequest(http.MethodHead, url, nil)
+	client := &http.Client{
+		Timeout: 5 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("too many redirects")
+			}
+			req.Header.Set("User-Agent", userAgent)
+			return nil
+		},
+	}
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return HeadResponse{}, err
 	}
@@ -173,7 +182,10 @@ func (h *HttpService) HttpHead(url string, userAgent string) (HeadResponse, erro
 	if err != nil {
 		return HeadResponse{}, err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+	}()
 	return HeadResponse{
 		Ok:          resp.StatusCode >= 200 && resp.StatusCode < 300,
 		Status:      resp.StatusCode,
