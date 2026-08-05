@@ -73,12 +73,15 @@ async function onSwitch(id: number) {
   switching.value = true;
   try {
     const oldType = sourceStore.activeSource?.type;
-    await sourceStore.switchSource(id);
     const newType = sourceStore.sources.find((x) => x.id === id)?.type;
+    const onMoviesSeries = moviesSeriesRoutes.has(route.path);
 
-    if (oldType !== newType && moviesSeriesRoutes.has(route.path)) {
-      liveStore.reset();
-      playerStore.close();
+    liveStore.reset();
+    playerStore.close();
+
+    await sourceStore.switchSource(id);
+
+    if (oldType !== newType && onMoviesSeries) {
       router.push("/live");
     }
 
