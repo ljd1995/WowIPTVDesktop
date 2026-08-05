@@ -67,14 +67,14 @@ const items = computed(() => {
   return nav;
 });
 
-const moviesSeriesRoutes = new Set(["/movies", "/series"]);
+const moviesSeriesRoutes = /^\/(movies|series)(\/|$)/;
 
 async function onSwitch(id: number) {
   switching.value = true;
   try {
     const oldType = sourceStore.activeSource?.type;
     const newType = sourceStore.sources.find((x) => x.id === id)?.type;
-    const onMoviesSeries = moviesSeriesRoutes.has(route.path);
+    const onMoviesSeries = moviesSeriesRoutes.test(route.path);
 
     liveStore.reset();
     playerStore.close();
