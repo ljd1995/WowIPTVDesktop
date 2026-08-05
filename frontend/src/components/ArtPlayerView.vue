@@ -149,34 +149,27 @@ function playLive(video: HTMLVideoElement, url: string, player: ArtPlayer) {
   }
 }
 
-function ensureExtension(url: string): string {
-  const q = url.split("?")[0];
-  if (/\.\w+$/.test(q)) return url;
-  return url + ".m3u8";
-}
-
 async function play(url: string) {
   if (!container.value) return;
   destroy();
 
   const isLive = props.type === "live";
-  const playUrl = isLive ? ensureExtension(url) : url;
 
   let detected = "";
-  if (!isM3u8(playUrl) && !/\.ts(\?|$)/i.test(playUrl) && !/\.mkv/i.test(playUrl)) {
-    detected = await detectContentType(playUrl);
+  if (!isM3u8(url) && !/\.ts(\?|$)/i.test(url) && !/\.mkv/i.test(url)) {
+    detected = await detectContentType(url);
   }
 
   const customType: Record<string, (video: HTMLVideoElement, url: string, art: ArtPlayer) => void> = {};
   let typeName = "";
 
-  if (detected === "m3u8" || isM3u8(playUrl)) {
+  if (detected === "m3u8" || isM3u8(url)) {
     typeName = "m3u8";
     customType.m3u8 = playM3u8;
   } else if (detected === "flv") {
     typeName = "flv";
     customType.flv = (v, u, p) => playMpegts(v, u, p, "flv");
-  } else if (detected === "mpegts" || /\.ts(\?|$)/i.test(playUrl) || /\.mkv/i.test(playUrl)) {
+  } else if (detected === "mpegts" || /\.ts(\?|$)/i.test(url) || /\.mkv/i.test(url)) {
     typeName = "mpegts";
     customType.mpegts = (v, u, p) => playMpegts(v, u, p, "mpegts");
   } else if (isLive) {
@@ -186,7 +179,7 @@ async function play(url: string) {
 
   const player = new ArtPlayer({
     container: container.value,
-    url: playUrl,
+    url,
     type: typeName,
     customType,
     id: "wowiptv-player",
