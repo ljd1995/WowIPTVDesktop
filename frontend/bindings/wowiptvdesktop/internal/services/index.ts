@@ -9,6 +9,7 @@ import * as HttpService from "./httpservice.js";
 import * as LiveService from "./liveservice.js";
 import * as OpenerService from "./openerservice.js";
 import * as ProgressService from "./progressservice.js";
+import * as ProxyService from "./proxyservice.js";
 import * as SeriesService from "./seriesservice.js";
 import * as SourcesService from "./sourcesservice.js";
 import * as VodService from "./vodservice.js";
@@ -22,6 +23,7 @@ export {
     LiveService,
     OpenerService,
     ProgressService,
+    ProxyService,
     SeriesService,
     SourcesService,
     VodService,

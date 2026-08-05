@@ -21,6 +21,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	proxy := services.NewProxyServer()
+	if err := proxy.Start(); err != nil {
+		log.Fatal(err)
+	}
+	defer proxy.Stop()
+
+	proxySvc := &services.ProxyService{Proxy: proxy}
 	winSvc := &services.WindowService{App: app}
 	dialogSvc := &services.DialogService{}
 	openerSvc := &services.OpenerService{}
@@ -37,6 +45,7 @@ func main() {
 			application.NewService(dialogSvc),
 			application.NewService(openerSvc),
 			application.NewService(winSvc),
+			application.NewService(proxySvc),
 			application.NewService(&services.SourcesService{DB: database}),
 			application.NewService(&services.LiveService{DB: database}),
 			application.NewService(&services.VodService{DB: database}),

@@ -4,6 +4,7 @@ import ArtPlayer from "artplayer";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
 import { HttpHead } from "../../bindings/wowiptvdesktop/internal/services/httpservice.js";
+import { Origin } from "../../bindings/wowiptvdesktop/internal/services/proxyservice.js";
 import { useSettingsStore } from "../stores/settingsStore";
 import type { StreamType } from "../types";
 
@@ -19,6 +20,7 @@ const container = ref<HTMLDivElement | null>(null);
 let art: ArtPlayer | null = null;
 let mpegtsPlayer: any = null;
 let hls: Hls | null = null;
+let proxyOrigin = "";
 
 const emit = defineEmits<{
   (e: "timeupdate", position: number, duration: number): void;
@@ -45,6 +47,11 @@ function ua(): string {
   try { return useSettingsStore().globalUserAgent; } catch { return ""; }
 }
 
+function proxied(url: string): string {
+  if (!proxyOrigin) return url;
+  return `${proxyOrigin}/proxy?url=${encodeURIComponent(url)}`;
+}
+
 async function detectContentType(url: string): Promise<"m3u8" | "mpegts" | "flv" | ""> {
   try {
     const res = await HttpHead(url, ua());
@@ -61,15 +68,31 @@ function playM3u8(video: HTMLVideoElement, url: string, player: ArtPlayer) {
   if (Hls.isSupported()) {
     if (hls) { hls.destroy(); hls = null; }
     const config: any = {};
+    if (proxyOrigin) {
+      const OrigLoader: any = (Hls as any).DefaultConfig.loader;
+      config.loader = class ProxyHlsLoader extends OrigLoader {
+        _impl: any;
+        constructor(cfg: any) {
+          super(cfg);
+          this._impl = new OrigLoader(cfg);
+        }
+        load(context: any, cfg: any, callbacks: any) {
+          const pUrl = proxied(context.url);
+          const origSuccess = callbacks.onSuccess;
+          callbacks.onSuccess = (resp: any, stats: any, ctx: any, nd: any) => {
+            if (resp.url) resp.url = context.url;
+            origSuccess(resp, stats, ctx, nd);
+          };
+          this._impl.load({ ...context, url: pUrl }, cfg, callbacks);
+        }
+        abort() { this._impl.abort(); }
+        destroy() { this._impl.destroy(); }
+      };
+    }
     const u = ua();
     if (u) {
       config.xhrSetup = (xhr: XMLHttpRequest, _url: string) => {
         xhr.setRequestHeader("User-Agent", u);
-      };
-      config.fetchSetup = (context: any, initParams: any) => {
-        initParams.headers = initParams.headers || {};
-        initParams.headers["User-Agent"] = u;
-        return new Request(context.url, initParams);
       };
     }
     hls = new Hls(config);
@@ -110,6 +133,56 @@ function playMpegts(video: HTMLVideoElement, url: string, player: ArtPlayer, mty
   if (u) {
     config.headers = { "User-Agent": u };
   }
+  if (proxyOrigin) {
+    const m: any = mpegts;
+    const OrigLoader: any = m.BaseLoader;
+    const LoaderStatus: any = m.LoaderStatus;
+    const LoaderErrors: any = m.LoaderErrors;
+    config.customLoader = class ProxyMpegtsLoader extends OrigLoader {
+      _abortCtrl: AbortController | null = null;
+      _url = "";
+      constructor(_seekHandler: any, _cfg: any) {
+        super("proxy-loader");
+        (this as any)._needStash = true;
+      }
+      static isSupported() { return true; }
+      open(dataSource: any, _range: any) {
+        (this as any)._status = LoaderStatus.kConnecting;
+        this._url = dataSource?.url || dataSource;
+        this._abortCtrl = new AbortController();
+        void this._doFetch();
+      }
+      async _doFetch() {
+        try {
+          const pUrl = proxied(this._url);
+          const resp = await fetch(pUrl, { signal: this._abortCtrl?.signal });
+          if (!resp.ok || !resp.body) {
+            (this as any)._status = LoaderStatus.kError;
+            (this as any).onError?.(LoaderErrors.HTTP_STATUS_CODE_INVALID, { code: resp.status });
+            return;
+          }
+          (this as any)._status = LoaderStatus.kBuffering;
+          const reader = resp.body.getReader();
+          let received = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+              (this as any)._status = LoaderStatus.kComplete;
+              (this as any).onComplete?.(0, received - 1);
+              return;
+            }
+            (this as any).onDataArrival?.(value.buffer, received, value.byteLength);
+            received += value.byteLength;
+          }
+        } catch (e: any) {
+          (this as any)._status = LoaderStatus.kError;
+          (this as any).onError?.(LoaderErrors.EXCEPTION, { code: -1, msg: String(e) });
+        }
+      }
+      abort() { this._abortCtrl?.abort(); }
+      destroy() { this.abort(); }
+    };
+  }
   mpegtsPlayer = mpegts.createPlayer(
     { type: mtype, isLive: props.type === "live", url },
     config
@@ -123,6 +196,27 @@ function playLive(video: HTMLVideoElement, url: string, player: ArtPlayer) {
   if (Hls.isSupported()) {
     if (hls) { hls.destroy(); hls = null; }
     const config: any = {};
+    if (proxyOrigin) {
+      const OrigLoader: any = (Hls as any).DefaultConfig.loader;
+      config.loader = class ProxyHlsLoader extends OrigLoader {
+        _impl: any;
+        constructor(cfg: any) {
+          super(cfg);
+          this._impl = new OrigLoader(cfg);
+        }
+        load(context: any, cfg: any, callbacks: any) {
+          const pUrl = proxied(context.url);
+          const origSuccess = callbacks.onSuccess;
+          callbacks.onSuccess = (resp: any, stats: any, ctx: any, nd: any) => {
+            if (resp.url) resp.url = context.url;
+            origSuccess(resp, stats, ctx, nd);
+          };
+          this._impl.load({ ...context, url: pUrl }, cfg, callbacks);
+        }
+        abort() { this._impl.abort(); }
+        destroy() { this._impl.destroy(); }
+      };
+    }
     const u = ua();
     if (u) {
       config.xhrSetup = (xhr: XMLHttpRequest, _url: string) => {
@@ -152,6 +246,10 @@ function playLive(video: HTMLVideoElement, url: string, player: ArtPlayer) {
 async function play(url: string) {
   if (!container.value) return;
   destroy();
+
+  if (!proxyOrigin) {
+    try { proxyOrigin = await Origin(); } catch {}
+  }
 
   const isLive = props.type === "live";
 
