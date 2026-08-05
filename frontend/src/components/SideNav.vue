@@ -6,6 +6,8 @@ import { Tv, Film, Clapperboard, CalendarRange, Star, History, Clock3, Settings,
 import { NSelect, useMessage } from "naive-ui";
 import { useSourceStore } from "../stores/sourceStore";
 import { useSyncStore } from "../stores/syncStore";
+import { useLiveStore } from "../stores/liveStore";
+import { usePlayerStore } from "../stores/playerStore";
 import { useTheme } from "../composables/useTheme";
 
 const { t } = useI18n();
@@ -13,6 +15,8 @@ const route = useRoute();
 const router = useRouter();
 const sourceStore = useSourceStore();
 const sync = useSyncStore();
+const liveStore = useLiveStore();
+const playerStore = usePlayerStore();
 const message = useMessage();
 const switching = ref(false);
 useTheme();
@@ -63,10 +67,21 @@ const items = computed(() => {
   return nav;
 });
 
+const moviesSeriesRoutes = new Set(["/movies", "/series"]);
+
 async function onSwitch(id: number) {
   switching.value = true;
   try {
+    const oldType = sourceStore.activeSource?.type;
     await sourceStore.switchSource(id);
+    const newType = sourceStore.sources.find((x) => x.id === id)?.type;
+
+    if (oldType !== newType && moviesSeriesRoutes.has(route.path)) {
+      liveStore.reset();
+      playerStore.close();
+      router.push("/live");
+    }
+
     message.success(`${t("settings.switch")} → ${sourceStore.sources.find((x) => x.id === id)?.name ?? ""}`);
   } catch (e) {
     message.error(e instanceof Error ? e.message : String(e));

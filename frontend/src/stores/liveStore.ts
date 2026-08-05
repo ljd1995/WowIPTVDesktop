@@ -239,10 +239,23 @@ export const useLiveStore = defineStore("live", () => {
     loadEpg(id);
   }
 
+  function reset() {
+    categories.value = [];
+    streams.value = [];
+    selectedCategory.value = null;
+    selectedStreamId.value = null;
+    currentEpg.value = [];
+    allEpg.value = {};
+    epgRequested.clear();
+    epgFetchQueue.length = 0;
+    epgAborted.value = false;
+    error.value = null;
+  }
+
   return {
     categories, streams, selectedCategory, currentEpg, allEpg, selectedStreamId,
     loading, error, filteredStreams, active,
     loadCategories, loadStreams, loadCachedStreams, loadEpg, loadAllEpg, abortEpg, epgAborted, enqueueEpgFetch, cacheEpg, loadCachedEpg, cacheStreams,
-    selectCategory, selectStream,
+    selectCategory, selectStream, reset,
   };
 });
