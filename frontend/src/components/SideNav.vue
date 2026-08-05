@@ -169,22 +169,22 @@ function onAddSource() {
 
     <!-- Source Selector -->
     <div v-if="!collapsed && sourceStore.sources.length" class="mx-2 mb-1 px-2">
-      <NPopover
-        v-model:show="sourcePopoverOpen"
-        trigger="click"
-        placement="top"
-        :show-arrow="false"
-        :style="{ width: '220px' }"
-        :delay="50"
-        :duration="100"
-      >
-        <template #trigger>
-          <button
-            class="w-full flex items-center gap-2 px-3 h-9 rounded-xl transition-colors text-left"
-            :class="sourcePopoverOpen ? 'bg-white/10 text-text-primary' : 'text-text-secondary hover:bg-white/5'"
-            :disabled="switching || sync.syncing"
-          >
-            <div class="flex-1 min-w-0 flex items-center gap-2">
+      <div class="flex items-center gap-1">
+        <NPopover
+          v-model:show="sourcePopoverOpen"
+          trigger="click"
+          placement="top"
+          :show-arrow="false"
+          :style="{ width: '220px' }"
+          :delay="50"
+          :duration="100"
+        >
+          <template #trigger>
+            <button
+              class="flex-1 min-w-0 flex items-center gap-2 px-3 h-8 rounded-lg transition-colors text-left"
+              :class="sourcePopoverOpen ? 'bg-white/10 text-text-primary' : 'text-text-secondary hover:bg-white/5'"
+              :disabled="switching || sync.syncing"
+            >
               <span class="text-sm truncate">{{ sourceStore.activeSource?.name ?? "—" }}</span>
               <span
                 v-if="sourceStore.activeSource"
@@ -195,58 +195,67 @@ function onAddSource() {
               >
                 {{ sourceStore.activeSource.type === "xtream" ? "XT" : "M3U" }}
               </span>
-            </div>
-            <ChevronDown :size="14" class="flex-shrink-0 transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
-          </button>
-        </template>
-
-        <div class="py-1">
-          <!-- Source List -->
-          <div
-            v-for="src in sourceStore.sources"
-            :key="src.id"
-            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group cursor-pointer"
-            :class="src.id === sourceStore.activeSource?.id
-              ? 'bg-brand-500/15 text-brand-300'
-              : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
-            @click="onSwitch(src.id)"
-          >
-            <Check v-if="src.id === sourceStore.activeSource?.id" :size="14" class="flex-shrink-0 text-brand-400" />
-            <div v-else class="w-[14px] flex-shrink-0" />
-            <div class="flex-1 min-w-0">
-              <div class="text-sm truncate">{{ src.name }}</div>
-            </div>
-            <span
-              class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-              :class="src.type === 'xtream'
-                ? 'bg-blue-500/20 text-blue-400'
-                : 'bg-emerald-500/20 text-emerald-400'"
+              <ChevronDown :size="12" class="flex-shrink-0 ml-auto transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
+            </button>
+          </template>
+          <div class="py-1">
+            <div
+              v-for="src in sourceStore.sources"
+              :key="src.id"
+              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left group cursor-pointer"
+              :class="src.id === sourceStore.activeSource?.id
+                ? 'bg-brand-500/15 text-brand-300'
+                : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
+              @click="onSwitch(src.id)"
             >
-              {{ src.type === "xtream" ? "XT" : "M3U" }}
-            </span>
+              <Check v-if="src.id === sourceStore.activeSource?.id" :size="14" class="flex-shrink-0 text-brand-400" />
+              <div v-else class="w-[14px] flex-shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="text-sm truncate">{{ src.name }}</div>
+              </div>
+              <span
+                class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+                :class="src.type === 'xtream'
+                  ? 'bg-blue-500/20 text-blue-400'
+                  : 'bg-emerald-500/20 text-emerald-400'"
+              >
+                {{ src.type === "xtream" ? "XT" : "M3U" }}
+              </span>
+              <button
+                class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-text-secondary hover:text-brand-300"
+                :title="t('settings.sync')"
+                :disabled="syncingId === src.id"
+                @click="onSyncSource(src, $event)"
+              >
+                <RefreshCw :size="12" :class="syncingId === src.id ? 'animate-spin' : ''" />
+              </button>
+            </div>
+            <div class="my-1 border-t border-white/5" />
             <button
-              class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-text-secondary hover:text-brand-300"
-              :title="t('settings.sync')"
-              :disabled="syncingId === src.id"
-              @click="onSyncSource(src, $event)"
+              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left text-text-secondary hover:bg-white/5 hover:text-brand-300"
+              @click="onAddSource"
             >
-              <RefreshCw :size="12" :class="syncingId === src.id ? 'animate-spin' : ''" />
+              <Plus :size="14" class="flex-shrink-0" />
+              <span class="text-sm">{{ t("settings.addSource") }}</span>
             </button>
           </div>
-
-          <!-- Divider -->
-          <div class="my-1 border-t border-white/5" />
-
-          <!-- Add Source -->
-          <button
-            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left text-text-secondary hover:bg-white/5 hover:text-brand-300"
-            @click="onAddSource"
-          >
-            <Plus :size="14" class="flex-shrink-0" />
-            <span class="text-sm">{{ t("settings.addSource") }}</span>
-          </button>
-        </div>
-      </NPopover>
+        </NPopover>
+        <button
+          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-text-secondary hover:bg-white/10 hover:text-brand-300 transition-colors"
+          :title="t('settings.sync')"
+          :disabled="sync.syncing || !sourceStore.activeSource"
+          @click="onSyncSource(sourceStore.activeSource!, $event)"
+        >
+          <RefreshCw :size="14" :class="sync.syncing ? 'animate-spin' : ''" />
+        </button>
+        <button
+          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-text-secondary hover:bg-white/10 hover:text-brand-300 transition-colors"
+          :title="t('settings.addSource')"
+          @click="onAddSource"
+        >
+          <Plus :size="14" />
+        </button>
+      </div>
     </div>
 
     <button
