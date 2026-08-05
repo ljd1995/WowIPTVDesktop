@@ -220,15 +220,15 @@ function onAddSource() {
           <div class="my-1 border-t border-white/5" />
           <div class="flex items-center px-3 py-2 gap-2">
             <button
-              class="flex-1 flex items-center gap-2 text-left text-text-secondary hover:text-brand-300 transition-colors"
+              class="flex-1 flex items-center justify-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors"
               @click="onAddSource"
             >
-              <Plus :size="14" class="flex-shrink-0" />
-              <span class="text-sm">{{ t("settings.addSource") }}</span>
+              <Plus :size="12" class="flex-shrink-0" />
+              <span class="text-xs">{{ t("settings.addSource") }}</span>
             </button>
             <div class="w-px h-4 bg-white/10 flex-shrink-0" />
             <button
-              class="flex items-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors flex-shrink-0"
+              class="flex-1 flex items-center justify-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors"
               :title="t('settings.sync')"
               :disabled="syncingId != null || !sourceStore.activeSource"
               @click="sourceStore.activeSource && onSyncSource(sourceStore.activeSource, $event)"
