@@ -14,7 +14,7 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-var version = "0.1.1"
+var version = "1.0.0"
 
 func main() {
 	var app *application.App
