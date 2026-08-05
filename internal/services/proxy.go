@@ -92,7 +92,9 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 	// Forward headers from original request
 	for key, values := range r.Header {
 		lk := strings.ToLower(key)
-		if lk == "host" || lk == "origin" || lk == "referer" || lk == "sec-fetch-dest" || lk == "sec-fetch-mode" || lk == "sec-fetch-site" {
+		if lk == "host" || lk == "origin" || lk == "referer" ||
+			lk == "sec-fetch-dest" || lk == "sec-fetch-mode" || lk == "sec-fetch-site" ||
+			lk == "accept-encoding" {
 			continue
 		}
 		for _, v := range values {
