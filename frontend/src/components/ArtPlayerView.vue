@@ -111,8 +111,6 @@ function createHlsProxyLoader() {
 function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq: number) {
   if (seq !== playSeq) return;
   if (Hls.isSupported()) {
-    destroyEngine();
-    if (seq !== playSeq) return;
     const config: any = { enableWorker: true, lowLatencyMode: false };
     const ProxyLoader = createHlsProxyLoader();
     if (ProxyLoader) config.loader = ProxyLoader;
@@ -142,8 +140,6 @@ function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq:
 function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq: number, mtype: "mpegts" | "flv" = "mpegts") {
   if (seq !== playSeq) return;
   if (!mpegts.isSupported()) { emit("error"); return; }
-  destroyEngine();
-  if (seq !== playSeq) return;
   const config: any = {
     enableWorker: true,
     liveBufferLatencyChasing: false,
@@ -257,16 +253,13 @@ async function play(url: string) {
     typeName = "mpegts";
     customType.mpegts = (v, u, p) => playLive(v, u, p, seq);
   } else {
-    typeName = "custom";
-    customType.custom = (video, u, _p) => {
-      video.src = proxied(u);
-      video.play().catch(() => {});
-    };
+    typeName = "mp4";
   }
 
+  const hasCustomType = typeName !== "mp4";
   const player = new ArtPlayer({
     container: container.value,
-    url,
+    url: hasCustomType ? url : proxied(url),
     type: typeName,
     customType,
     id: "wowiptv-player",

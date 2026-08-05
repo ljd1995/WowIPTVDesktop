@@ -123,6 +123,8 @@ func (p *ProxyServer) proxyFetch(w http.ResponseWriter, r *http.Request, target 
 		}
 	}
 	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
+	w.Header().Set("Pragma", "no-cache")
 	w.WriteHeader(resp.StatusCode)
 	io.Copy(w, resp.Body)
 }
