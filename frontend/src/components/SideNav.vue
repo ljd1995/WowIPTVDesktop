@@ -217,7 +217,7 @@ function onAddSource() {
               {{ src.type === "xtream" ? "XT" : "M3U" }}
             </span>
           </div>
-          <div class="my-1 border-t border-white/5" />
+          <div class="-mx-1 border-t border-white/5" />
           <div class="flex items-center px-3 py-2 gap-2">
             <button
               class="flex-1 flex items-center justify-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors"
