@@ -197,27 +197,29 @@ function onAddSource() {
             <ChevronDown :size="12" class="flex-shrink-0 transition-transform" :class="sourcePopoverOpen ? 'rotate-180' : ''" />
           </button>
         </template>
-        <div class="py-1">
-          <div
-            v-for="src in sourceStore.sources"
-            :key="src.id"
-            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left cursor-pointer"
-            :class="src.id === sourceStore.activeSource?.id
-              ? 'bg-brand-500/15 text-brand-300'
-              : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
-            @click="onSwitch(src.id)"
-          >
-            <div class="flex-1 min-w-0 text-sm truncate">{{ src.name }}</div>
-            <span
-              class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-              :class="src.type === 'xtream'
-                ? 'bg-blue-500/20 text-blue-400'
-                : 'bg-emerald-500/20 text-emerald-400'"
+        <div>
+          <div class="max-h-60 overflow-y-auto overscroll-contain">
+            <div
+              v-for="src in sourceStore.sources"
+              :key="src.id"
+              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors text-left cursor-pointer"
+              :class="src.id === sourceStore.activeSource?.id
+                ? 'bg-brand-500/15 text-brand-300'
+                : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'"
+              @click="onSwitch(src.id)"
             >
-              {{ src.type === "xtream" ? "XT" : "M3U" }}
-            </span>
+              <div class="flex-1 min-w-0 text-sm truncate">{{ src.name }}</div>
+              <span
+                class="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+                :class="src.type === 'xtream'
+                  ? 'bg-blue-500/20 text-blue-400'
+                  : 'bg-emerald-500/20 text-emerald-400'"
+              >
+                {{ src.type === "xtream" ? "XT" : "M3U" }}
+              </span>
+            </div>
           </div>
-          <div class="-mx-1 border-t border-white/5" />
+          <div class="my-1 -mx-3 border-t border-white/5" />
           <div class="flex items-center px-3 py-2 gap-2">
             <button
               class="flex-1 flex items-center justify-center gap-1.5 text-text-secondary hover:text-brand-300 transition-colors"
