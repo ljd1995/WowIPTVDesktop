@@ -21,6 +21,7 @@ let art: ArtPlayer | null = null;
 let mpegtsPlayer: any = null;
 let hls: Hls | null = null;
 let proxyOrigin = "";
+let playSeq = 0;
 
 const emit = defineEmits<{
   (e: "timeupdate", position: number, duration: number): void;
@@ -30,7 +31,7 @@ const emit = defineEmits<{
   (e: "pause"): void;
 }>();
 
-function destroy() {
+function destroyEngine() {
   if (hls) {
     try { hls.destroy(); } catch {}
     hls = null;
@@ -41,18 +42,21 @@ function destroy() {
     try { mpegtsPlayer.destroy(); } catch {}
     mpegtsPlayer = null;
   }
+}
+
+function destroy() {
+  destroyEngine();
   if (art) {
+    const video = art.video;
+    if (video) {
+      try {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      } catch {}
+    }
     try { art.destroy(); } catch {}
     art = null;
-  }
-  // Force video element cleanup — prevents SourceBuffer stale reads
-  if (container.value) {
-    const video = container.value.querySelector("video");
-    if (video) {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    }
   }
 }
 
@@ -104,9 +108,11 @@ function createHlsProxyLoader() {
   };
 }
 
-function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
+function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq: number) {
+  if (seq !== playSeq) return;
   if (Hls.isSupported()) {
-    if (hls) { try { hls.destroy(); } catch {} hls = null; }
+    destroyEngine();
+    if (seq !== playSeq) return;
     const config: any = { enableWorker: true, lowLatencyMode: false };
     const ProxyLoader = createHlsProxyLoader();
     if (ProxyLoader) config.loader = ProxyLoader;
@@ -114,9 +120,11 @@ function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
       video.play().catch(() => {});
     });
     hls.on(Hls.Events.ERROR, (_e, data) => {
+      if (seq !== playSeq) return;
       if (data.fatal && hls) {
         hls.destroy();
         hls = null;
@@ -131,14 +139,11 @@ function playM3u8(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
   }
 }
 
-function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, mtype: "mpegts" | "flv" = "mpegts") {
+function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq: number, mtype: "mpegts" | "flv" = "mpegts") {
+  if (seq !== playSeq) return;
   if (!mpegts.isSupported()) { emit("error"); return; }
-  if (mpegtsPlayer) {
-    try { mpegtsPlayer.unload(); } catch {}
-    try { mpegtsPlayer.detachMediaElement(); } catch {}
-    try { mpegtsPlayer.destroy(); } catch {}
-    mpegtsPlayer = null;
-  }
+  destroyEngine();
+  if (seq !== playSeq) return;
   const config: any = {
     enableWorker: true,
     liveBufferLatencyChasing: false,
@@ -207,24 +212,26 @@ function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, mt
   video.play().catch(() => {});
 }
 
-function playLive(video: HTMLVideoElement, url: string, _player: ArtPlayer) {
+function playLive(video: HTMLVideoElement, url: string, _player: ArtPlayer, seq: number) {
   if (Hls.isSupported()) {
-    playM3u8(video, url, _player);
+    playM3u8(video, url, _player, seq);
   } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url;
     video.play().catch(() => {});
   } else {
-    playMpegts(video, url, _player);
+    playMpegts(video, url, _player, seq);
   }
 }
 
 async function play(url: string) {
   if (!container.value) return;
+  const seq = ++playSeq;
   destroy();
 
   if (!proxyOrigin) {
     try { proxyOrigin = await Origin(); } catch {}
   }
+  if (seq !== playSeq) return;
 
   const isLive = props.type === "live";
 
@@ -232,22 +239,29 @@ async function play(url: string) {
   if (!isM3u8(url) && !/\.ts(\?|$)/i.test(url) && !/\.mkv/i.test(url)) {
     detected = await detectContentType(url);
   }
+  if (seq !== playSeq) return;
 
   const customType: Record<string, (video: HTMLVideoElement, url: string, art: ArtPlayer) => void> = {};
   let typeName = "";
 
   if (detected === "m3u8" || isM3u8(url)) {
     typeName = "m3u8";
-    customType.m3u8 = playM3u8;
+    customType.m3u8 = (v, u, p) => playM3u8(v, u, p, seq);
   } else if (detected === "flv") {
     typeName = "flv";
-    customType.flv = (v, u, p) => playMpegts(v, u, p, "flv");
+    customType.flv = (v, u, p) => playMpegts(v, u, p, seq, "flv");
   } else if (detected === "mpegts" || /\.ts(\?|$)/i.test(url) || /\.mkv/i.test(url)) {
     typeName = "mpegts";
-    customType.mpegts = (v, u, p) => playMpegts(v, u, p, "mpegts");
+    customType.mpegts = (v, u, p) => playMpegts(v, u, p, seq, "mpegts");
   } else if (isLive) {
     typeName = "mpegts";
-    customType.mpegts = playLive;
+    customType.mpegts = (v, u, p) => playLive(v, u, p, seq);
+  } else {
+    typeName = "custom";
+    customType.custom = (video, u, _p) => {
+      video.src = proxied(u);
+      video.play().catch(() => {});
+    };
   }
 
   const player = new ArtPlayer({
@@ -276,16 +290,16 @@ async function play(url: string) {
   art = player;
 
   art.on("video:timeupdate", () => {
+    if (seq !== playSeq) return;
     if (art && props.type !== "live" && art.duration > 0) {
       emit("timeupdate", art.currentTime, art.duration);
     }
   });
-  art.on("video:ended", () => emit("ended"));
-  art.on("video:play", () => emit("play"));
-  art.on("video:pause", () => emit("pause"));
+  art.on("video:ended", () => { if (seq === playSeq) emit("ended"); });
+  art.on("video:play", () => { if (seq === playSeq) emit("play"); });
+  art.on("video:pause", () => { if (seq === playSeq) emit("pause"); });
 }
 
-// Suppress known MSE SourceBuffer errors during player teardown
 function suppressMseErrors(e: ErrorEvent) {
   const msg = e.message || "";
   if (msg.includes("SourceBuffer") || msg.includes("buffered") || msg.includes("MediaSource")) {
