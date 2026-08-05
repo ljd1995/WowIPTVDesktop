@@ -22,6 +22,7 @@ let mpegtsPlayer: any = null;
 let hls: Hls | null = null;
 let proxyOrigin = "";
 let playSeq = 0;
+let activeFetchCtrl: AbortController | null = null;
 
 const emit = defineEmits<{
   (e: "timeupdate", position: number, duration: number): void;
@@ -30,6 +31,13 @@ const emit = defineEmits<{
   (e: "play"): void;
   (e: "pause"): void;
 }>();
+
+function abortFetch() {
+  if (activeFetchCtrl) {
+    activeFetchCtrl.abort();
+    activeFetchCtrl = null;
+  }
+}
 
 function destroyEngine() {
   if (hls) {
@@ -45,6 +53,7 @@ function destroyEngine() {
 }
 
 function destroy() {
+  abortFetch();
   destroyEngine();
   if (art) {
     const video = art.video;
@@ -60,10 +69,6 @@ function destroy() {
   }
 }
 
-function isM3u8(u: string) {
-  return /\.m3u8/i.test(u.split("?")[0]);
-}
-
 function ua(): string {
   try { return useSettingsStore().globalUserAgent; } catch { return ""; }
 }
@@ -71,6 +76,16 @@ function ua(): string {
 function proxied(url: string): string {
   if (!proxyOrigin) return url;
   return `${proxyOrigin}/proxy?url=${encodeURIComponent(url)}`;
+}
+
+function guessTypeFromUrl(url: string): "m3u8" | "mpegts" | "flv" | "mp4" | "" {
+  const clean = url.split("?")[0];
+  const ext = clean.split(".").pop()?.toLowerCase() || "";
+  if (ext === "m3u8" || ext === "m3u") return "m3u8";
+  if (ext === "ts") return "mpegts";
+  if (ext === "flv") return "flv";
+  if (ext === "mp4" || ext === "mkv" || ext === "avi" || ext === "mov" || ext === "m4v" || ext === "webm") return "mp4";
+  return "";
 }
 
 async function detectContentType(url: string): Promise<"m3u8" | "mpegts" | "flv" | ""> {
@@ -165,6 +180,7 @@ function playMpegts(video: HTMLVideoElement, url: string, _player: ArtPlayer, se
         this._status = LoaderStatus.kConnecting;
         this._url = dataSource?.url || dataSource;
         this._abortCtrl = new AbortController();
+        activeFetchCtrl = this._abortCtrl;
         void this._doFetch();
       }
       async _doFetch() {
@@ -231,8 +247,8 @@ async function play(url: string) {
 
   const isLive = props.type === "live";
 
-  let detected = "";
-  if (!isM3u8(url) && !/\.ts(\?|$)/i.test(url) && !/\.mkv/i.test(url)) {
+  let detected = guessTypeFromUrl(url);
+  if (!detected) {
     detected = await detectContentType(url);
   }
   if (seq !== playSeq) return;
@@ -240,13 +256,13 @@ async function play(url: string) {
   const customType: Record<string, (video: HTMLVideoElement, url: string, art: ArtPlayer) => void> = {};
   let typeName = "";
 
-  if (detected === "m3u8" || isM3u8(url)) {
+  if (detected === "m3u8") {
     typeName = "m3u8";
     customType.m3u8 = (v, u, p) => playM3u8(v, u, p, seq);
   } else if (detected === "flv") {
     typeName = "flv";
     customType.flv = (v, u, p) => playMpegts(v, u, p, seq, "flv");
-  } else if (detected === "mpegts" || /\.ts(\?|$)/i.test(url) || /\.mkv/i.test(url)) {
+  } else if (detected === "mpegts") {
     typeName = "mpegts";
     customType.mpegts = (v, u, p) => playMpegts(v, u, p, seq, "mpegts");
   } else if (isLive) {
@@ -256,15 +272,14 @@ async function play(url: string) {
     typeName = "mp4";
   }
 
-  const hasCustomType = typeName !== "mp4";
   const player = new ArtPlayer({
     container: container.value,
-    url: hasCustomType ? url : proxied(url),
+    url: typeName === "mp4" ? proxied(url) : url,
     type: typeName,
     customType,
     id: "wowiptv-player",
     autoPlayback: false,
-    autoplay: false,
+    autoplay: true,
     muted: false,
     volume: 1,
     isLive,
@@ -293,42 +308,11 @@ async function play(url: string) {
   art.on("video:pause", () => { if (seq === playSeq) emit("pause"); });
 }
 
-function isMseError(msg: string) {
-  return msg.includes("SourceBuffer") || msg.includes("buffered") ||
-    msg.includes("MediaSource") || msg.includes("appendMediaSegment") ||
-    msg.includes("remove") || msg.includes("MediaSource");
-}
-
-function suppressMseError(e: Event) {
-  const msg = (e as ErrorEvent).message || "";
-  if (isMseError(msg)) {
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    return true;
-  }
-  return false;
-}
-
-function suppressMseRejection(e: PromiseRejectionEvent) {
-  const reason = e.reason;
-  const msg = reason?.message || String(reason || "");
-  if (isMseError(msg)) {
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    return true;
-  }
-  return false;
-}
-
 onMounted(() => {
-  window.addEventListener("error", suppressMseError, true);
-  window.addEventListener("unhandledrejection", suppressMseRejection, true);
   if (props.url) play(props.url);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener("error", suppressMseError, true);
-  window.removeEventListener("unhandledrejection", suppressMseRejection, true);
   destroy();
 });
 defineExpose({ destroy });
