@@ -153,6 +153,34 @@ func (h *HttpService) HttpRequest(url string, query map[string]string, timeoutMs
 	}, nil
 }
 
+type HeadResponse struct {
+	Ok          bool   `json:"ok"`
+	Status      int    `json:"status"`
+	ContentType string `json:"contentType"`
+}
+
+func (h *HttpService) HttpHead(url string, userAgent string) (HeadResponse, error) {
+	if userAgent == "" {
+		userAgent = "WowIPTV/0.1"
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	req, err := http.NewRequest(http.MethodHead, url, nil)
+	if err != nil {
+		return HeadResponse{}, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return HeadResponse{}, err
+	}
+	defer resp.Body.Close()
+	return HeadResponse{
+		Ok:          resp.StatusCode >= 200 && resp.StatusCode < 300,
+		Status:      resp.StatusCode,
+		ContentType: resp.Header.Get("Content-Type"),
+	}, nil
+}
+
 func (h *HttpService) HttpImage(url string) (ImageResponse, error) {
 	key := h.cacheKey("img:" + url)
 	if body, ct, ok := h.cacheGet(key, h.imageAge); ok {

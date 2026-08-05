@@ -21,11 +21,17 @@ const message = useMessage();
 const showForm = ref(false);
 const editing = ref<Source | null>(null);
 const tmdbKeyInput = ref(settings.tmdbApiKey);
+const uaInput = ref(settings.globalUserAgent);
 const version = ref("");
 const checking = ref(false);
 
 function saveTmdbKey() {
   settings.setTmdbApiKey(tmdbKeyInput.value.trim());
+  message.success(t("settings.tmdbKeySaved"));
+}
+
+function saveUserAgent() {
+  settings.setGlobalUserAgent(uaInput.value.trim());
   message.success(t("settings.tmdbKeySaved"));
 }
 
@@ -128,6 +134,19 @@ function confirmClear(label: string, fn: () => Promise<void>) {
           class="max-w-sm"
         />
         <NButton type="primary" @click="saveTmdbKey">{{ t("settings.save") }}</NButton>
+      </div>
+    </section>
+
+    <section class="glass rounded-2xl p-5">
+      <h2 class="text-lg font-semibold mb-1">{{ t("settings.userAgent") }}</h2>
+      <p class="text-xs text-text-secondary/70 mb-3">{{ t("settings.userAgentDesc") }}</p>
+      <div class="flex gap-2">
+        <NInput
+          v-model:value="uaInput"
+          :placeholder="settings.globalUserAgent"
+          class="max-w-full"
+        />
+        <NButton type="primary" @click="saveUserAgent">{{ t("settings.save") }}</NButton>
       </div>
     </section>
 

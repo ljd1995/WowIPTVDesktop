@@ -10,6 +10,7 @@ interface Settings {
   themeColor: string;
   tmdbApiKey: string;
   autoCheckUpdate: boolean;
+  globalUserAgent: string;
 }
 
 const KEY = "wowiptv_settings";
@@ -31,6 +32,7 @@ function defaults(): Settings {
     themeColor: "purple",
     tmdbApiKey: "",
     autoCheckUpdate: true,
+    globalUserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0",
   };
 }
 
@@ -43,16 +45,17 @@ export const useSettingsStore = defineStore("settings", () => {
   const themeColor = ref(settings.value.themeColor);
   const tmdbApiKey = ref(settings.value.tmdbApiKey);
   const autoCheckUpdate = ref(settings.value.autoCheckUpdate);
+  const globalUserAgent = ref(settings.value.globalUserAgent);
 
   function persist() {
     localStorage.setItem(KEY, JSON.stringify({
       language: language.value, defaultSpeed: defaultSpeed.value,
       showPlayerStatus: showPlayerStatus.value, autoplayNext: autoplayNext.value,
       themeColor: themeColor.value, tmdbApiKey: tmdbApiKey.value,
-      autoCheckUpdate: autoCheckUpdate.value,
+      autoCheckUpdate: autoCheckUpdate.value, globalUserAgent: globalUserAgent.value,
     }));
   }
-  watch([language, defaultSpeed, showPlayerStatus, autoplayNext, themeColor, tmdbApiKey, autoCheckUpdate], persist);
+  watch([language, defaultSpeed, showPlayerStatus, autoplayNext, themeColor, tmdbApiKey, autoCheckUpdate, globalUserAgent], persist);
 
   function setLanguage(v: Locale) { language.value = v; }
   function setDefaultSpeed(v: number) { defaultSpeed.value = v; }
@@ -61,9 +64,10 @@ export const useSettingsStore = defineStore("settings", () => {
   function setThemeColor(v: string) { themeColor.value = v; }
   function setTmdbApiKey(v: string) { tmdbApiKey.value = v; }
   function setAutoCheckUpdate(v: boolean) { autoCheckUpdate.value = v; }
+  function setGlobalUserAgent(v: string) { globalUserAgent.value = v; }
 
   return {
-    language, defaultSpeed, showPlayerStatus, autoplayNext, themeColor, tmdbApiKey, autoCheckUpdate,
-    setLanguage, setDefaultSpeed, setShowPlayerStatus, setAutoplayNext, setThemeColor, setTmdbApiKey, setAutoCheckUpdate,
+    language, defaultSpeed, showPlayerStatus, autoplayNext, themeColor, tmdbApiKey, autoCheckUpdate, globalUserAgent,
+    setLanguage, setDefaultSpeed, setShowPlayerStatus, setAutoplayNext, setThemeColor, setTmdbApiKey, setAutoCheckUpdate, setGlobalUserAgent,
   };
 });

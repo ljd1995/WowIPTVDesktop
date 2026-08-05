@@ -45,6 +45,7 @@ export default {
     updateAvailable: "发现新版本 {version}", openDownload: "前往下载", checkFailed: "检查更新失败",
     version: "版本", github: "GitHub 仓库", license: "许可证",
     importInvalid: "文件不是有效的 M3U 播放列表", importFail: "读取文件失败", clearImport: "移除",
+    userAgent: "User Agent", userAgentDesc: "所有 HTTP 请求使用的 User-Agent",
   },
   search: { title: "搜索", results: "结果", noResult: "无搜索结果", hint: "输入关键词搜索直播、电影和剧集" },
   err: { noActiveSource: "未选择激活源", sourceNotSupported: "当前源类型不支持此功能", loadFailed: "加载失败" },

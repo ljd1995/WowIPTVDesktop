@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function HttpHead(url: string, userAgent: string): $CancellablePromise<$models.HeadResponse> {
+    return $Call.ByID(3856748447, url, userAgent);
+}
+
 export function HttpImage(url: string): $CancellablePromise<$models.ImageResponse> {
     return $Call.ByID(356898662, url);
 }

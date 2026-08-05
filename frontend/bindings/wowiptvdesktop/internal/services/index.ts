@@ -29,6 +29,7 @@ export {
 };
 
 export type {
+    HeadResponse,
     HttpResponse,
     ImageResponse
 } from "./models.js";

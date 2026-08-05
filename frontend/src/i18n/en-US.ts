@@ -46,6 +46,7 @@ export default {
     updateAvailable: "New version {version} available", openDownload: "Download", checkFailed: "Update check failed",
     version: "Version", github: "GitHub Repository", license: "License",
     importInvalid: "Not a valid M3U playlist", importFail: "Failed to read file", clearImport: "Remove",
+    userAgent: "User Agent", userAgentDesc: "Custom User-Agent for all HTTP requests",
   },
   search: { title: "Search", results: "Results", noResult: "No results", hint: "Type a keyword to search live, movies and series" },
   err: { noActiveSource: "No active source selected", sourceNotSupported: "Not supported by current source", loadFailed: "Failed to load" },
