@@ -33,6 +33,10 @@ export function SaveUserInfo(info: db$0.UserInfo): $CancellablePromise<void> {
     return $Call.ByID(1134234557, info);
 }
 
+export function UpdateEpgTimestamp(id: number, ts: number): $CancellablePromise<void> {
+    return $Call.ByID(2930925052, id, ts);
+}
+
 export function UpdateSource(id: number, $in: db$0.SourceInput): $CancellablePromise<void> {
     return $Call.ByID(1991888579, id, $in);
 }

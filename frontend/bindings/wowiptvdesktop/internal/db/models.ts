@@ -87,6 +87,8 @@ export interface Source {
     "type": string;
     "isActive": number;
     "m3uContent": string | null;
+    "tvgUrl": string | null;
+    "epgUpdatedAt": number | null;
 }
 
 export interface SourceInput {
@@ -96,6 +98,7 @@ export interface SourceInput {
     "password": string;
     "type": string;
     "m3uContent": string | null;
+    "tvgUrl": string | null;
 }
 
 export interface UserInfo {

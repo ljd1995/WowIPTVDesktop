@@ -74,7 +74,7 @@ async function testConnection(): Promise<{ ok: boolean; message: string }> {
   try {
     if (type.value === "m3u") {
       if (m3uContent.value) {
-        const channels = parseM3u(m3uContent.value, "");
+        const { channels } = parseM3u(m3uContent.value, "");
         return { ok: channels.length > 0, message: channels.length > 0 ? t("settings.testOk") : t("settings.testFail") };
       }
       const settingsStore = useSettingsStore();

@@ -9,6 +9,8 @@ export interface Source {
   type: SourceType;
   isActive: boolean;
   m3uContent?: string;
+  tvgUrl?: string;
+  epgUpdatedAt?: number;
 }
 
 export interface LiveCategory {
@@ -184,5 +186,6 @@ export interface M3uChannel {
   name: string;
   logo?: string;
   groupTitle?: string;
+  tvgId?: string;
   url: string;
 }

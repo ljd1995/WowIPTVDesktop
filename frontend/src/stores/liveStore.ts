@@ -5,19 +5,23 @@ import { useSourceStore } from "./sourceStore";
 import { useSettingsStore } from "./settingsStore";
 import { XtreamApi } from "../api/xtreamApi";
 import { parseM3u } from "../api/m3uParser";
+import { fetchM3uEpg } from "../api/m3uEpg";
 import type { EpgEntry, LiveCategory, LiveStream, Source } from "../types";
 
 export const useLiveStore = defineStore("live", () => {
   const sourceStore = useSourceStore();
+  const EPG_STALE_TTL = 6 * 3600;
   const categories = ref<LiveCategory[]>([]);
   const streams = ref<LiveStream[]>([]);
   const selectedCategory = ref<string | null>(null);
   const currentEpg = ref<EpgEntry[]>([]);
   const allEpg = ref<Record<number, EpgEntry[]>>({});
   const epgAborted = ref(false);
+  const epgRefreshing = ref(false);
   const epgRequested = new Set<number>();
   const epgFetchQueue: number[] = [];
   let epgBusy = false;
+  let m3uEpgCache: { tvgUrl: string; map: Record<string, EpgEntry[]> } | null = null;
   const selectedStreamId = ref<number | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
@@ -73,7 +77,15 @@ export const useLiveStore = defineStore("live", () => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       text = res.body;
     }
-    const channels = parseM3u(text, a.m3uContent ? "" : a.serverUrl);
+    const parsed = parseM3u(text, a.m3uContent ? "" : a.serverUrl);
+    const channels = parsed.channels;
+    if (parsed.tvgUrl && parsed.tvgUrl !== a.tvgUrl) {
+      m3uEpgCache = null;
+      await sourceStore.updateSource(a.id, {
+        name: a.name, serverUrl: a.serverUrl, username: a.username, password: a.password,
+        type: "m3u", m3uContent: a.m3uContent, tvgUrl: parsed.tvgUrl,
+      });
+    }
     const categoryMap = new Map<string, string>();
     const out: LiveStream[] = channels.map((ch, i) => {
       let catId = "0";
@@ -83,7 +95,7 @@ export const useLiveStore = defineStore("live", () => {
       }
       return {
         streamId: i + 1, name: ch.name, streamIcon: ch.logo,
-        categoryId: catId, m3uUrl: ch.url, tvArchive: 0,
+        epgChannelId: ch.tvgId, categoryId: catId, m3uUrl: ch.url, tvArchive: 0,
       };
     });
     categories.value = [...categoryMap.entries()].map(([name, id]) => ({
@@ -111,12 +123,16 @@ export const useLiveStore = defineStore("live", () => {
     epgRequested.clear();
     epgFetchQueue.length = 0;
     const rows = (await LiveService.LoadLiveStreams(a.id)) ?? [];
-    if (rows.length > 0) {
+    const contentHasTvgId = a.m3uContent ? a.m3uContent.includes("tvg-id=") : true;
+    const cacheMissingEpgIds = a.type === "m3u" && rows.length > 0 && contentHasTvgId && !rows.some((r) => r.epgChannelId);
+    if (rows.length > 0 && !cacheMissingEpgIds) {
       streams.value = rows.map((r) => ({
         streamId: r.streamId, name: r.name, streamIcon: r.streamIcon ?? undefined,
         epgChannelId: r.epgChannelId ?? undefined, categoryId: r.categoryId ?? undefined,
         tvArchive: r.tvArchive ?? 0, m3uUrl: r.m3uUrl ?? undefined, added: r.added ?? undefined,
       }));
+    } else if (cacheMissingEpgIds) {
+      streams.value = [];
     }
     const catRows = (await LiveService.LoadLiveCategories(a.id)) ?? [];
     if (catRows.length > 0) {
@@ -126,17 +142,53 @@ export const useLiveStore = defineStore("live", () => {
     }
   }
 
+  async function getM3uEpg(a: Source): Promise<Record<string, EpgEntry[]>> {
+    if (!a.tvgUrl) return {};
+    if (m3uEpgCache?.tvgUrl === a.tvgUrl) return m3uEpgCache.map;
+    const settingsStore = useSettingsStore();
+    const map = await fetchM3uEpg(a.tvgUrl, settingsStore.globalUserAgent);
+    m3uEpgCache = { tvgUrl: a.tvgUrl, map };
+    return map;
+  }
+
   async function loadEpg(streamId: number) {
     const a = active.value;
-    if (!a || a.type === "m3u") return;
+    if (!a) return;
+    if (a.type === "m3u") {
+      const s = streams.value.find((x) => x.streamId === streamId);
+      if (!s) return;
+      const map = await getM3uEpg(a);
+      currentEpg.value = s.epgChannelId ? (map[s.epgChannelId] ?? []) : [];
+      return;
+    }
     const api = new XtreamApi(a);
     const res = await api.getShortEpg(streamId, 12);
     currentEpg.value = res.epg_listings ?? [];
   }
 
+  function isEpgStale(a: Source): boolean {
+    if (!a.epgUpdatedAt) return true;
+    return Math.floor(Date.now() / 1000) - a.epgUpdatedAt > EPG_STALE_TTL;
+  }
+
   async function loadAllEpg() {
     const a = active.value;
-    if (!a || a.type === "m3u") return;
+    if (!a) return;
+    if (a.type === "m3u") {
+      if (epgAborted.value) return;
+      if (!a.tvgUrl) return;
+      const map = await getM3uEpg(a);
+      if (epgAborted.value) return;
+      allEpg.value = {};
+      for (const s of streams.value) {
+        const key = s.epgChannelId;
+        if (!key) continue;
+        const entries = map[key];
+        if (entries?.length) allEpg.value[s.streamId] = entries;
+      }
+      if (!epgAborted.value) await sourceStore.markEpgUpdated(a.id);
+      return;
+    }
     const api = new XtreamApi(a);
     const map: Record<number, EpgEntry[]> = {};
     const channels = streams.value;
@@ -156,10 +208,22 @@ export const useLiveStore = defineStore("live", () => {
     }
     if (epgAborted.value) return;
     allEpg.value = map;
+    if (!epgAborted.value) await sourceStore.markEpgUpdated(a.id);
   }
 
   function abortEpg() {
     epgAborted.value = true;
+  }
+
+  async function refreshEpg() {
+    if (epgRefreshing.value || epgAborted.value) return;
+    epgRefreshing.value = true;
+    try {
+      await loadAllEpg();
+      if (!epgAborted.value) await cacheEpg();
+    } finally {
+      epgRefreshing.value = false;
+    }
   }
 
   async function cacheEpgOne(streamId: number, entries: EpgEntry[]) {
@@ -179,9 +243,17 @@ export const useLiveStore = defineStore("live", () => {
     while (epgFetchQueue.length > 0 && !epgAborted.value && a) {
       const id = epgFetchQueue.shift()!;
       try {
-        const api = new XtreamApi(a);
-        const res = await api.getShortEpg(id, 12);
-        const entries = res.epg_listings ?? [];
+        let entries: EpgEntry[] = [];
+        if (a.type === "m3u") {
+          if (!a.tvgUrl) continue;
+          const map = await getM3uEpg(a);
+          const s = streams.value.find((x) => x.streamId === id);
+          entries = s?.epgChannelId ? (map[s.epgChannelId] ?? []) : [];
+        } else {
+          const api = new XtreamApi(a);
+          const res = await api.getShortEpg(id, 12);
+          entries = res.epg_listings ?? [];
+        }
         if (entries.length > 0) {
           allEpg.value = { ...allEpg.value, [id]: entries };
           await cacheEpgOne(id, entries);
@@ -251,13 +323,14 @@ export const useLiveStore = defineStore("live", () => {
     epgRequested.clear();
     epgFetchQueue.length = 0;
     epgAborted.value = false;
+    m3uEpgCache = null;
     error.value = null;
   }
 
   return {
     categories, streams, selectedCategory, currentEpg, allEpg, selectedStreamId,
     loading, error, filteredStreams, active,
-    loadCategories, loadStreams, loadCachedStreams, loadEpg, loadAllEpg, abortEpg, epgAborted, enqueueEpgFetch, cacheEpg, loadCachedEpg, cacheStreams,
+    loadCategories, loadStreams, loadCachedStreams, loadEpg, loadAllEpg, abortEpg, epgAborted, epgRefreshing, refreshEpg, enqueueEpgFetch, cacheEpg, loadCachedEpg, cacheStreams, isEpgStale,
     selectCategory, selectStream, reset,
   };
 });

@@ -1,5 +1,10 @@
 import type { M3uChannel } from "../types";
 
+export interface M3uParseResult {
+  channels: M3uChannel[];
+  tvgUrl?: string;
+}
+
 function afterLastComma(line: string): string {
   const idx = line.lastIndexOf(",");
   return idx >= 0 ? line.substring(idx + 1) : line;
@@ -22,12 +27,23 @@ function resolveUrl(url: string, baseUrl: string): string {
   }
 }
 
-export function parseM3u(content: string, baseUrl: string): M3uChannel[] {
+function extractTvgUrl(line: string): string | undefined {
+  const attrs = parseAttributes(line);
+  return attrs["x-tvg-url"] || attrs["url-tvg"] || undefined;
+}
+
+export function parseM3u(content: string, baseUrl: string): M3uParseResult {
   const channels: M3uChannel[] = [];
   const lines = content.split(/\r?\n/);
   let i = 0;
+  let tvgUrl: string | undefined;
   while (i < lines.length) {
     const line = lines[i].trim();
+    if (line.startsWith("#EXTM3U")) {
+      tvgUrl = extractTvgUrl(line);
+      i++;
+      continue;
+    }
     if (line.startsWith("#EXTINF")) {
       const attrs = parseAttributes(line);
       const name = attrs["tvg-name"]?.trim() || afterLastComma(line).trim() || `Channel ${channels.length + 1}`;
@@ -44,6 +60,7 @@ export function parseM3u(content: string, baseUrl: string): M3uChannel[] {
           name,
           logo: attrs["tvg-logo"]?.trim() || undefined,
           groupTitle: attrs["group-title"]?.trim() || undefined,
+          tvgId: attrs["tvg-id"]?.trim() || undefined,
           url: resolveUrl(url, baseUrl),
         });
       }
@@ -52,5 +69,5 @@ export function parseM3u(content: string, baseUrl: string): M3uChannel[] {
       i++;
     }
   }
-  return channels;
+  return { channels, tvgUrl };
 }

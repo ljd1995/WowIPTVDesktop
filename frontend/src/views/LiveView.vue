@@ -68,9 +68,13 @@ onMounted(async () => {
   if (live.streams.length === 0) {
     await live.loadStreams();
   }
+  await live.loadCachedEpg();
+  const a = sourceStore.activeSource;
+  if (a && live.isEpgStale(a)) {
+    live.refreshEpg().catch(() => {});
+  }
   if (sourceStore.activeSource?.type === "xtream") {
     live.loadCategories();
-    await live.loadCachedEpg();
   }
 });
 
@@ -79,8 +83,10 @@ watch(() => sourceStore.activeSource?.id, async () => {
   if (live.streams.length === 0) {
     await live.loadStreams();
   }
-  if (sourceStore.activeSource?.type === "xtream") {
-    await live.loadCachedEpg();
+  await live.loadCachedEpg();
+  const a = sourceStore.activeSource;
+  if (a && live.isEpgStale(a)) {
+    live.refreshEpg().catch(() => {});
   }
 });
 

@@ -26,6 +26,10 @@ func (s *SourcesService) ActivateSource(id int64) error {
 	return s.DB.ActivateSource(id)
 }
 
+func (s *SourcesService) UpdateEpgTimestamp(id int64, ts int64) error {
+	return s.DB.UpdateEpgTimestamp(id, ts)
+}
+
 func (s *SourcesService) SaveUserInfo(info db.UserInfo) error {
 	return s.DB.SaveUserInfo(info)
 }

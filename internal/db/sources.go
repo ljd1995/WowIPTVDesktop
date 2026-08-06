@@ -3,14 +3,16 @@ package db
 import "database/sql"
 
 type Source struct {
-	Id         int64   `json:"id"`
-	Name       string  `json:"name"`
-	ServerUrl  string  `json:"serverUrl"`
-	Username   string  `json:"username"`
-	Password   string  `json:"password"`
-	Type       string  `json:"type"`
-	IsActive   int     `json:"isActive"`
-	M3uContent *string `json:"m3uContent"`
+	Id           int64   `json:"id"`
+	Name         string  `json:"name"`
+	ServerUrl    string  `json:"serverUrl"`
+	Username     string  `json:"username"`
+	Password     string  `json:"password"`
+	Type         string  `json:"type"`
+	IsActive     int     `json:"isActive"`
+	M3uContent   *string `json:"m3uContent"`
+	TvgUrl       *string `json:"tvgUrl"`
+	EpgUpdatedAt *int64  `json:"epgUpdatedAt"`
 }
 
 type SourceInput struct {
@@ -20,16 +22,17 @@ type SourceInput struct {
 	Password   string  `json:"password"`
 	Type       string  `json:"type"`
 	M3uContent *string `json:"m3uContent"`
+	TvgUrl     *string `json:"tvgUrl"`
 }
 
 func scanSource(row interface{ Scan(...any) error }) (Source, error) {
 	var s Source
-	err := row.Scan(&s.Id, &s.Name, &s.ServerUrl, &s.Username, &s.Password, &s.Type, &s.IsActive, &s.M3uContent)
+	err := row.Scan(&s.Id, &s.Name, &s.ServerUrl, &s.Username, &s.Password, &s.Type, &s.IsActive, &s.M3uContent, &s.TvgUrl, &s.EpgUpdatedAt)
 	return s, err
 }
 
 func (d *DB) ListSources() ([]Source, error) {
-	rows, err := d.conn.Query("SELECT id, name, server_url, username, password, type, is_active, m3u_content FROM sources ORDER BY id")
+	rows, err := d.conn.Query("SELECT id, name, server_url, username, password, type, is_active, m3u_content, tvg_url, epg_updated_at FROM sources ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +58,8 @@ func (d *DB) CreateSource(in SourceInput) (Source, error) {
 		isActive = 1
 	}
 	res, err := d.conn.Exec(
-		"INSERT INTO sources (name, server_url, username, password, type, is_active, m3u_content) VALUES (?,?,?,?,?,?,?)",
-		in.Name, in.ServerUrl, in.Username, in.Password, in.Type, isActive, in.M3uContent,
+		"INSERT INTO sources (name, server_url, username, password, type, is_active, m3u_content, tvg_url) VALUES (?,?,?,?,?,?,?,?)",
+		in.Name, in.ServerUrl, in.Username, in.Password, in.Type, isActive, in.M3uContent, in.TvgUrl,
 	)
 	if err != nil {
 		return Source{}, err
@@ -68,13 +71,14 @@ func (d *DB) CreateSource(in SourceInput) (Source, error) {
 	return Source{
 		Id: id, Name: in.Name, ServerUrl: in.ServerUrl, Username: in.Username,
 		Password: in.Password, Type: in.Type, IsActive: isActive, M3uContent: in.M3uContent,
+		TvgUrl: in.TvgUrl,
 	}, nil
 }
 
 func (d *DB) UpdateSource(id int64, in SourceInput) error {
 	_, err := d.conn.Exec(
-		"UPDATE sources SET name=?, server_url=?, username=?, password=?, type=?, m3u_content=? WHERE id=?",
-		in.Name, in.ServerUrl, in.Username, in.Password, in.Type, in.M3uContent, id,
+		"UPDATE sources SET name=?, server_url=?, username=?, password=?, type=?, m3u_content=?, tvg_url=? WHERE id=?",
+		in.Name, in.ServerUrl, in.Username, in.Password, in.Type, in.M3uContent, in.TvgUrl, id,
 	)
 	return err
 }
@@ -121,6 +125,11 @@ func (d *DB) ActivateSource(id int64) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+func (d *DB) UpdateEpgTimestamp(id int64, ts int64) error {
+	_, err := d.conn.Exec("UPDATE sources SET epg_updated_at=? WHERE id=?", ts, id)
+	return err
 }
 
 type UserInfo struct {

@@ -20,27 +20,52 @@ const timelineChannels = computed(() => {
 async function loadData() {
   if (!sourceStore.loaded) await sourceStore.loadSources();
   const a = sourceStore.activeSource;
-  if (!a || a.type === "m3u") return;
-  await live.loadCachedStreams();
-  if (live.streams.length === 0) {
-    await live.loadStreams();
-  }
-  await live.loadCachedEpg();
-  if (Object.keys(live.allEpg).length === 0) {
-    await live.loadAllEpg();
-    if (!live.epgAborted) await live.cacheEpg();
+  if (!a) return;
+  try {
+    await live.loadCachedStreams();
+    if (live.streams.length === 0) {
+      await live.loadStreams();
+    }
+    await live.loadCachedEpg();
+    if (Object.keys(live.allEpg).length === 0 || live.isEpgStale(a)) {
+      await live.refreshEpg();
+    }
+  } catch { /* 静默失败,保留旧数据 */ }
+}
+
+let refreshTimer: number | undefined;
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  refreshTimer = window.setInterval(() => {
+    const a = sourceStore.activeSource;
+    if (a && live.isEpgStale(a)) live.refreshEpg().catch(() => {});
+  }, 30 * 60 * 1000);
+}
+
+function stopAutoRefresh() {
+  if (refreshTimer != null) {
+    clearInterval(refreshTimer);
+    refreshTimer = undefined;
   }
 }
 
-onMounted(loadData);
+onMounted(() => {
+  loadData();
+  startAutoRefresh();
+});
 
 watch(() => sourceStore.activeSource?.id, () => {
   if (!sourceStore.loaded) return;
   live.abortEpg();
   loadData();
+  startAutoRefresh();
 });
 
-onUnmounted(() => live.abortEpg());
+onUnmounted(() => {
+  stopAutoRefresh();
+  live.abortEpg();
+});
 </script>
 
 <template>

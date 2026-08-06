@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS sources (
   password TEXT NOT NULL,
   type TEXT DEFAULT 'xtream',
   is_active INTEGER DEFAULT 0,
-  m3u_content TEXT
+  m3u_content TEXT,
+  tvg_url TEXT,
+  epg_updated_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS live_categories (
   category_id TEXT, source_id INTEGER, name TEXT, parent_id INTEGER DEFAULT 0,
@@ -162,6 +164,16 @@ func (d *DB) migrate() error {
 	}
 	if !hasColumn(cols, "m3u_content") {
 		if _, err := d.conn.Exec("ALTER TABLE sources ADD COLUMN m3u_content TEXT"); err != nil {
+			return err
+		}
+	}
+	if !hasColumn(cols, "tvg_url") {
+		if _, err := d.conn.Exec("ALTER TABLE sources ADD COLUMN tvg_url TEXT"); err != nil {
+			return err
+		}
+	}
+	if !hasColumn(cols, "epg_updated_at") {
+		if _, err := d.conn.Exec("ALTER TABLE sources ADD COLUMN epg_updated_at INTEGER"); err != nil {
 			return err
 		}
 	}
