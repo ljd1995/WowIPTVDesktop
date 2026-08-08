@@ -1,10 +1,10 @@
 {
 	"fixed": {
-		"file_version": "0.1.1"
+		"file_version": "1.0.1"
 	},
 	"info": {
-		"0000": {
-			"ProductVersion": "0.1.1",
+		"0": {
+			"ProductVersion": "1.0.1",
 			"CompanyName": "WowIPTV",
 			"FileDescription": "A multi-source IPTV desktop player",
 			"LegalCopyright": "2026 jack",
