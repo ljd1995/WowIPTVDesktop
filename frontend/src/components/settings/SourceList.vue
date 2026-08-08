@@ -15,9 +15,10 @@ const emit = defineEmits<{ (e: "edit", s: Source): void }>();
 
 const syncingIds = ref(new Set<number>());
 
-function switchTo(s: Source) {
-  sourceStore.switchSource(s.id);
+async function switchTo(s: Source) {
+  await sourceStore.switchSource(s.id);
   window.dispatchEvent(new CustomEvent("source-switched"));
+  sync.syncSource(s).catch(() => {});
 }
 
 async function syncSource(s: Source) {

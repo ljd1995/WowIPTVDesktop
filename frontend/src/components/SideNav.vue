@@ -87,6 +87,9 @@ async function onSwitch(id: number) {
 
     await sourceStore.switchSource(id);
 
+    const switched = sourceStore.sources.find((x) => x.id === id);
+    if (switched) sync.syncSource(switched).catch(() => {});
+
     if (oldType !== newType && onMoviesSeries) {
       router.push("/live");
     }

@@ -174,7 +174,7 @@ function mapSeriesItem(raw: Record<string, unknown>): SeriesItem {
     releaseDate: s(raw.release_date) ?? s(raw.releaseDate),
     rating: s(raw.rating),
     categoryId: s(raw.category_id),
-    added: s(raw.added),
+    added: s(raw.last_modified ?? raw.added),
   };
 }
 

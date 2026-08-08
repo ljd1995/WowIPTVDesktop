@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onMounted, watch } from "vue";
 import {
   darkTheme, zhCN, dateZhCN, enUS, dateEnUS,
   NConfigProvider, NMessageProvider, NDialogProvider, NNotificationProvider,
@@ -10,13 +10,23 @@ import SideNav from "./components/SideNav.vue";
 import MessageBridge from "./components/MessageBridge.vue";
 import UpdateChecker from "./components/UpdateChecker.vue";
 import { useSettingsStore } from "./stores/settingsStore";
+import { useSourceStore } from "./stores/sourceStore";
+import { useSyncStore } from "./stores/syncStore";
 import { useTheme } from "./composables/useTheme";
 import { i18n, resolveLocale } from "./i18n";
 import { useRoute } from "vue-router";
 
 const settings = useSettingsStore();
+const sourceStore = useSourceStore();
+const sync = useSyncStore();
 const route = useRoute();
 const theme = useTheme();
+
+onMounted(async () => {
+  if (!sourceStore.loaded) await sourceStore.loadSources();
+  const active = sourceStore.activeSource;
+  if (active) sync.syncSource(active).catch(() => {});
+});
 
 watch(() => settings.language, (lang) => {
   const resolved = resolveLocale(lang);
